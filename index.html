@@ -9,6 +9,8 @@
   <link rel="stylesheet" href="study.css?v=3">
   <script defer src="bank.js"></script>
   <script defer src="study.js?v=3"></script>
+  <script defer src="account-config.js"></script>
+  <script defer src="account.js"></script>
 </head>
 <body>
   <div class="attribution-watermark" id="attribution-watermark" aria-hidden="true"></div>
@@ -24,10 +26,23 @@
         <a href="#mistakes">错题本</a>
         <a href="#progress">我的进度</a>
       </nav>
-      <button class="btn layout-switch" id="layout-switch" type="button" aria-haspopup="dialog" aria-controls="layout-picker">切换界面</button>
+      <div class="actions" style="margin:0;gap:6px">
+        <button class="btn layout-switch" id="account-open" type="button" aria-haspopup="dialog" aria-controls="account-dialog">登录</button>
+        <button class="btn layout-switch" id="layout-switch" type="button" aria-haspopup="dialog" aria-controls="layout-picker">切换界面</button>
+      </div>
     </div>
   </header>
   <main id="app" class="shell"><p>正在载入题库…</p></main>
+  <dialog class="layout-picker" id="account-dialog" aria-labelledby="account-title">
+    <div class="row"><h2 id="account-title">账号登录</h2><form method="dialog"><button class="btn quiet" type="submit">关闭</button></form></div>
+    <form id="account-form">
+      <p><label>账号 <input name="account" autocomplete="username" maxlength="100" required></label></p>
+      <p><label>密码 <input name="password" type="password" autocomplete="current-password" maxlength="256" required></label></p>
+      <div class="actions"><button class="btn primary" type="submit">登录</button></div>
+    </form>
+    <p id="account-status" role="status"></p>
+    <button class="btn" id="account-logout" type="button" hidden>退出登录</button>
+  </dialog>
   <nav class="mobile-nav" aria-label="手机端主导航">
     <a href="#home"><span aria-hidden="true">⌂</span>首页</a>
     <a href="#progress"><span aria-hidden="true">▥</span>进度</a>

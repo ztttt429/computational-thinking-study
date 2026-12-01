@@ -767,7 +767,7 @@
 
   document.addEventListener("keydown", event => {
     if (event.defaultPrevented || event.repeat || event.isComposing || event.ctrlKey || event.metaKey || event.altKey ||
-        resaleNotice.open || layoutPicker.open || document.getElementById("mobile-answer-card")?.open ||
+        resaleNotice.open || layoutPicker.open || document.getElementById("account-dialog")?.open || document.getElementById("mobile-answer-card")?.open ||
         event.target.closest?.("input, select, textarea, [contenteditable], a, summary")) return;
     const question = app.querySelector(".question");
     if (!question) return;
