@@ -93,8 +93,10 @@
   const watermark = document.getElementById("attribution-watermark");
   watermark.innerHTML = "<span>25科学计算班zy</span>".repeat(96);
   const viewport = matchMedia("(max-width: 760px)");
-  const hasLayout = () => state.layout === "mobile" || state.layout === "desktop";
+  const layoutNames = { mobile: "手机版", desktop: "电脑版", focus: "专注版", reading: "大字版" };
+  const hasLayout = () => Object.hasOwn(layoutNames, state.layout);
   const currentLayout = () => hasLayout() ? state.layout : viewport.matches ? "mobile" : "desktop";
+  const usesAnswerSheet = () => currentLayout() !== "desktop";
   let numbersOpen = true;
   let reviewing = false;
   let autoAdvanceTimer;
@@ -108,8 +110,10 @@
   }
 
   function applyLayout() {
-    document.documentElement.dataset.layout = currentLayout();
-    layoutSwitch.textContent = (currentLayout() === "mobile" ? "手机版" : "电脑版") + " · 切换";
+    const layout = currentLayout();
+    document.documentElement.dataset.layout = usesAnswerSheet() ? "mobile" : "desktop";
+    document.documentElement.dataset.presentation = layout;
+    layoutSwitch.textContent = layoutNames[layout] + " · 切换";
   }
 
   function applyMascotVisibility() {
@@ -140,7 +144,7 @@
       layoutPicker.close();
       return;
     }
-    if (choice !== "mobile" && choice !== "desktop") return;
+    if (!Object.hasOwn(layoutNames, choice)) return;
     state.layout = choice;
     applyLayout();
     save();
@@ -492,7 +496,7 @@
         ${reveal && shuffled ? '<p class="small subtle">答案与解析中的字母对应原卷选项。</p>' : ""}
         ${reveal ? feedback(q, selected, missed.join("、"), extra.join("、")) : ""}
         <div class="actions question-actions"><button class="btn" data-action="previous"${index ? "" : " disabled"}>上一题</button>
-          ${currentLayout() === "mobile" ? '<button class="btn card-trigger" data-action="open-card" aria-haspopup="dialog" aria-controls="mobile-answer-card">答题卡</button>' : ""}
+          ${usesAnswerSheet() ? '<button class="btn card-trigger" data-action="open-card" aria-haspopup="dialog" aria-controls="mobile-answer-card">答题卡</button>' : ""}
           <div class="forward-actions">${showSkip ? '<button class="btn quiet" data-action="skip">先跳过</button>' : ""}${navigation}</div></div>
       `;
     return contentsOnly ? content : `<article class="card question">${content}</article>`;
@@ -522,7 +526,7 @@
     const answered = exam && !reviewing ? Object.values(session.selections).filter(Boolean).length : Object.keys(session.graded).length;
     const setupLabel = drillModes.has(mode) ? "更改覆盖题型"
       : { mistakes: "返回错题本", saved: "返回收藏题" }[mode] || "更改设置";
-    const mobile = currentLayout() === "mobile";
+    const mobile = usesAnswerSheet();
     const answerTools = `
       ${entries.length > 100 ? `<form class="jump" id="jump"><input type="number" name="number" aria-label="跳转到题号" min="1" max="${entries.length}" inputmode="numeric" required placeholder="题号"><button class="btn" type="submit">跳题</button></form>` : ""}
       <div class="numbers">${answerGrid(session)}</div>
