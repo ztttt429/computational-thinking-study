@@ -232,6 +232,23 @@ html[data-layout="mobile"] .mode p { font-size: .825rem; }
 .layout-picker { width: min(440px, calc(100% - 28px)); max-width: none; padding: 21px; color: inherit; background: #fff; border: 1px solid var(--border); border-radius: 19px; box-shadow: 0 18px 70px #49311330; }
 .layout-picker::backdrop { background: #49311370; }
 .layout-picker h2 { font-size: 1.2rem; }
+.account-dialog { padding: 0; width: min(440px, calc(100% - 28px)); overflow: auto; }
+.account-header { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 18px; background: linear-gradient(135deg, #fff6d8, #ffe3a2); border-bottom: 1px solid var(--border); }
+.account-header p { margin-top: 4px; color: var(--muted); font-size: .875rem; }
+.account-mascot { display: block; width: 56px; height: 56px; border-radius: 13px; object-fit: cover; }
+.account-close { width: 44px; min-height: 44px; padding: 0; font-size: 1.45rem; background: #fff9ec; }
+.account-body { padding: 20px; }
+#account-form { display: grid; gap: 8px; }
+#account-form label { font-weight: 650; }
+#account-form input { width: 100%; min-width: 0; min-height: 46px; padding: 9px 12px; border: 1px solid var(--border); border-radius: 10px; color: inherit; font: inherit; font-size: 16px; }
+#account-form input:focus { outline: 2px solid #ad741b; outline-offset: 1px; }
+#account-form > input { margin-bottom: 8px; }
+.account-password { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.account-password button { padding-inline: 10px; }
+.account-submit { width: 100%; min-height: 46px; margin-top: 10px; }
+.account-status:not(:empty) { margin: 12px 0 0; padding: 9px 12px; border-radius: 8px; background: #fff4d8; overflow-wrap: anywhere; }
+.account-status[data-state="error"] { color: #8f2936; background: #fff0f3; }
+.account-guest { width: 100%; min-height: 44px; margin-top: 5px; }
 .resale-notice { max-height: calc(100dvh - 32px); overflow: auto; background: #fffdf5; }
 .resale-notice h2 { color: var(--accent-dark); }
 .resale-notice p { margin-top: 12px; }

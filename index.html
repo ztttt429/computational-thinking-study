@@ -6,9 +6,9 @@
   <meta name="description" content="计算思维 2025 级与 2026 级题库，支持按题型练习、随机刷题和模拟考试。">
   <meta name="theme-color" content="#fff8de">
   <title>计算思维 · 刷题</title>
-  <link rel="stylesheet" href="study.css?v=3">
+  <link rel="stylesheet" href="study.css?v=4">
   <script defer src="account-config.js"></script>
-  <script defer src="account.js?v=7"></script>
+  <script defer src="account.js?v=8"></script>
   <script defer src="bank.js"></script>
   <script defer src="bank-2026.js?v=1"></script>
   <script defer src="study.js?v=10"></script>
@@ -63,16 +63,30 @@
   <p id="study-status" class="visually-hidden" role="status"></p>
   <footer class="shell footer"><span>计算思维题库</span><button type="button" class="footer-notice" id="open-resale-notice" aria-haspopup="dialog" aria-controls="resale-notice">使用公告</button><span>练习记录保存在当前浏览器</span></footer>
   </div>
-  <dialog class="layout-picker" id="account-dialog" aria-labelledby="account-title">
-    <div class="row"><h2 id="account-title">账号登录</h2><form method="dialog"><button class="btn quiet" type="submit">关闭</button></form></div>
-    <p id="account-hint">每种题型的前 10 道可免费试做，登录解锁完整题库。</p>
-    <form id="account-form">
-      <p><label>账号 <input name="account" autocomplete="username" maxlength="100" required autofocus></label></p>
-      <p><label>密码 <input name="password" type="password" autocomplete="current-password" maxlength="256" required></label></p>
-      <div class="actions"><button class="btn primary" type="submit">登录</button></div>
-    </form>
-    <p id="account-status" role="status"></p>
-    <button class="btn" id="account-logout" type="button" hidden>退出登录</button>
+  <dialog class="layout-picker account-dialog" id="account-dialog" aria-labelledby="account-title">
+    <header class="account-header">
+      <img src="mascot-study.png" class="account-mascot" width="56" height="56" alt="">
+      <div>
+        <h2 id="account-title">登录刷题账号</h2>
+        <p id="account-hint">解锁两届完整题库和模拟考试</p>
+      </div>
+      <form method="dialog"><button class="btn account-close" type="submit" aria-label="关闭">×</button></form>
+    </header>
+    <div class="account-body">
+      <form id="account-form" aria-describedby="account-status">
+        <label for="login-account">账号</label>
+        <input id="login-account" name="account" autocomplete="username" maxlength="100" required autofocus>
+        <label for="login-password">密码</label>
+        <div class="account-password">
+          <input id="login-password" name="password" type="password" autocomplete="current-password" maxlength="256" required>
+          <button class="btn" id="account-password-toggle" type="button" aria-controls="login-password" aria-pressed="false">显示密码</button>
+        </div>
+        <button class="btn primary account-submit" type="submit">登录并解锁</button>
+      </form>
+      <p id="account-status" class="account-status" role="status"></p>
+      <form method="dialog"><button class="btn quiet account-guest" id="account-guest" type="submit">继续试刷</button></form>
+      <button class="btn account-submit" id="account-logout" type="button" hidden>退出登录</button>
+    </div>
   </dialog>
   <noscript>请启用 JavaScript 后使用题库。</noscript>
 </body>
