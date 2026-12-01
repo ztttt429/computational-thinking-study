@@ -18,7 +18,7 @@
   const examCount = kinds.reduce((sum, kind) => sum + examSpec[kind].count, 0);
   const examFull = kinds.reduce((sum, kind) => sum + examSpec[kind].count * examSpec[kind].points, 0);
   const banks = new Map([["2025", fullBank], ["2026", globalThis.studyBank2026]].filter(([, bank]) => Array.isArray(bank) && bank.length));
-  const cohortPicker = document.getElementById("study-cohort");
+  const practiceEntrances = new Set(["practice", "by-type", "random"]);
   const cohortOf = q => q.届别 || "2025";
   const questionId = q => cohortOf(q) === "2025" ? q.编号 : `2026:${q.编号}`;
   for (const [year, bank] of banks) {
@@ -74,19 +74,16 @@
   }
   try {
     const savedCohort = localStorage.getItem(cohortKey);
-    if (cohortPicker && banks.has(savedCohort)) cohort = savedCohort;
+    if (banks.size > 1 && banks.has(savedCohort)) cohort = savedCohort;
   } catch {
     storageAvailable = false;
-  }
-  if (cohortPicker) {
-    cohortPicker.querySelector('[value="2026"]').disabled = !banks.has("2026");
-    cohortPicker.value = cohort;
   }
   let state = states.get(cohort);
   state.layout ||= states.get("2025").layout;
   let practice = isTrial ? state.trial : state;
   configureQuestionPool();
   let route = "home";
+  let chooseBank = false;
   let hideMascot = false;
   let showSetup = false;
   const layoutPicker = document.getElementById("layout-picker");
@@ -238,6 +235,18 @@
     return `<header class="page-title"><h1>${heading}</h1><p class="subtle">${subtitle}</p></header>`;
   }
 
+  function practiceBankChoices() {
+    const label = route === "by-type" ? "按题型练习" : modeTitle(route);
+    return `${title(label, "选择这次练习使用的题库。")}
+      <div class="mode-grid">${[...banks].map(([year, bank]) => {
+        const history = states.get(year);
+        const previous = (isTrial ? history.trial : history).sessions[route];
+        const launch = route === "random" && previous && !previous.finished ? "resume/random" : route;
+        return `<a class="card mode" href="#${launch}/${year}"><h3>${year} 级题库</h3>
+          <p>${isTrial ? "可试做 30 道" : `${n(bank.length)} 道题`}${previous && !previous.finished ? ` · 继续第 ${previous.index + 1} 题` : ""}</p></a>`;
+      }).join("")}</div>`;
+  }
+
   function home() {
     const total = totals();
     const last = practice.sessions[practice.last]
@@ -252,7 +261,7 @@
       <p>${active ? `上次练到「${modeTitle(last.mode)}」第 ${last.index + 1} 题。`
         : last ? `上次已完成「${modeTitle(last.mode)}」。` : "选一种练习方式开始。单选、判断答对自动进入下一题。"}</p>
       <p class="hero-coverage">题库覆盖 <strong>${progress}%</strong></p>
-      <div class="actions"><a class="btn primary" href="#${destination}">${active ? link === "exam" ? "继续考试" : "继续刷题" : "开始刷题"}</a>${link === "exam" ? '<a class="btn" href="#practice">顺序练习</a>' : '<a class="btn" href="#exam">模拟考试</a>'}</div>
+      <div class="actions"><a class="btn primary" href="#${destination}${active && banks.size > 1 ? `/${cohort}` : ""}">${active ? link === "exam" ? "继续考试" : "继续刷题" : "开始刷题"}</a>${link === "exam" ? '<a class="btn" href="#practice">顺序练习</a>' : '<a class="btn" href="#exam">模拟考试</a>'}</div>
       <button type="button" class="banner-note banner-restore" id="show-banner" data-action="show-banner" aria-controls="mascot-banner"${hideMascot ? "" : " hidden"}>图片已隐藏，点此恢复</button></div>
       <div class="hero-visual" id="mascot-banner"${hideMascot ? " inert" : ""}><div class="hero-visual-inner">
         <button type="button" class="banner-image" id="hide-banner" data-action="hide-banner" aria-label="隐藏奶龙横幅"><img src="mascot-banner.webp" width="1440" height="480" alt=""></button>
@@ -279,7 +288,7 @@
 
   function drillSettings({ types = typeKeys, order = "ordered" } = {}) {
     const count = types.reduce((sum, type) => sum + byType.get(type).length, 0);
-    return `${title("按题型练习", order === "ordered" ? "勾选想练的题型，可以多选。题目按题库编号排列。" : "勾选想练的题型，可以多选。题目会随机排列。")}
+    return `${title("按题型练习", `${banks.size > 1 ? `${cohort} 级题库 · ` : ""}${order === "ordered" ? "勾选想练的题型，可以多选。题目按题库编号排列。" : "勾选想练的题型，可以多选。题目会随机排列。"}`)}
       <form class="card setup drill-setup" id="drill-setup">
         ${typeChoices(types)}
         <input type="hidden" name="order" value="${order}">
@@ -293,7 +302,7 @@
     const random = mode === "random";
     const previous = practice.sessions[mode];
     const subtitle = exam ? `按期末考试规格从题库随机抽题，共 ${examCount} 题，满分 ${examFull} 分。`
-      : random ? "选题量，抽题后逐题判分。" : "从总题库按编号开始。";
+      : random ? `${banks.size > 1 ? `${cohort} 级题库 · ` : ""}选题量，抽题后逐题判分。` : "从题库按编号开始。";
     return `${title(modeNames[mode], subtitle)}
       <form class="card setup" id="setup">
         ${exam ? `<table><thead><tr><th>题型</th><th>题量</th><th>每题分值</th></tr></thead>
@@ -542,7 +551,8 @@
       if (link.hash === "#" + section) link.setAttribute("aria-current", "page");
       else link.removeAttribute("aria-current");
     });
-    if (route === "home") app.innerHTML = home();
+    if (chooseBank) app.innerHTML = practiceBankChoices();
+    else if (route === "home") app.innerHTML = home();
     else if (route === "exam" && isTrial) app.innerHTML = title("模拟考试", "完整模拟考试需要登录。") +
       '<div class="actions"><a class="btn primary" href="#practice">直接试刷 30 道题</a></div>';
     else if (route === "by-type" || (showSetup && drillModes.has(route))) app.innerHTML = drillSettings(drillModes.get(route));
@@ -578,16 +588,20 @@
   }
 
   function changeRoute() {
-    const next = location.hash.slice(1) || "home";
+    const hash = location.hash.slice(1) || "home";
+    const scoped = hash.match(/^(.+)\/(2025|2026)$/);
+    const next = scoped && banks.has(scoped[2]) ? scoped[1] : hash;
+    if (scoped && banks.has(scoped[2])) selectCohort(scoped[2]);
     const resume = next.startsWith("resume/") ? next.slice(7) : "";
     const configurable = ["practice", "random", "mistakes", "exam"];
     route = configurable.includes(resume) ? resume
       : next === "type" || next.startsWith("type/") ? "by-type" : pages.has(next) ? next : "home";
+    chooseBank = banks.size > 1 && practiceEntrances.has(route) && !scoped && !resume;
     showSetup = route !== "practice" && configurable.includes(route) && !(resume && practice.sessions[route]);
     reviewing = false;
     const drill = drillModes.get(route);
     const questions = drill?.questions || (route === "practice" ? ordered : null);
-    if (!showSetup && questions && !practice.sessions[route]) {
+    if (!chooseBank && !showSetup && questions && !practice.sessions[route]) {
       begin(route, (drill?.order === "random" ? shuffle(questions) : questions).map(q => ({ id: questionId(q) })));
       return;
     }
@@ -602,10 +616,11 @@
       const selected = [...drillModes].find(([, drill]) => drill.order === values.get("order") && drill.types.join() === types.join());
       if (!selected) return;
       const [mode, drill] = selected;
+      const destination = banks.size > 1 ? `${mode}/${cohort}` : mode;
       if (!practice.sessions[mode] || practice.sessions[mode].finished) {
         if (mode !== route) {
           delete practice.sessions[mode];
-          location.hash = mode;
+          location.hash = destination;
         } else {
           const questions = drill.order === "random" ? shuffle(drill.questions) : drill.questions;
           begin(mode, questions.map(q => ({ id: questionId(q) })));
@@ -613,7 +628,7 @@
       } else if (mode === route) {
         showSetup = false;
         render(true);
-      } else location.hash = mode;
+      } else location.hash = destination;
       return;
     }
     if (event.target.id === "jump") {
@@ -849,8 +864,7 @@
   });
 
   window.addEventListener("hashchange", changeRoute);
-  cohortPicker?.addEventListener("change", () => {
-    const next = cohortPicker.value;
+  function selectCohort(next) {
     if (!banks.has(next) || next === cohort) return;
     const layout = state.layout;
     cohort = next;
@@ -864,8 +878,7 @@
     }
     save();
     configureQuestionPool();
-    changeRoute();
-  });
+  }
   function setTrial(enabled) {
     isTrial = enabled;
     practice = isTrial ? state.trial : state;
