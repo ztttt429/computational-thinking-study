@@ -256,8 +256,7 @@
     const destination = active && ["practice", "random", "mistakes", "exam"].includes(link) ? `resume/${link}` : link;
     const progress = Math.round(total.unique / ordered.length * 100);
     return `<section class="hero">
-      <div><p class="eyebrow">${cohort} 级 · ${n(ordered.length)} 道题 · 逐题解析</p>
-      <h1>计算思维刷题</h1>
+      <div><h1>计算思维刷题</h1>
       <p>${active ? `上次练到「${modeTitle(last.mode)}」第 ${last.index + 1} 题。`
         : last ? `上次已完成「${modeTitle(last.mode)}」。` : "选一种练习方式开始。单选、判断答对自动进入下一题。"}</p>
       <p class="hero-coverage">题库覆盖 <strong>${progress}%</strong></p>
