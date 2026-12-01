@@ -116,7 +116,6 @@ select { width: 100%; padding: 10px 36px 10px 11px; border-radius: 9px; border: 
 .bookmark { min-height: 40px; padding: 5px 11px; border-color: transparent; color: var(--muted); }
 .bookmark span { font-size: 1.15rem; line-height: 1; }
 .bookmark[aria-pressed=true] { background: #fff4d9; color: #84530d; }
-.advance-notice { margin-top: 9px; color: var(--green); font-size: .875rem; font-weight: 650; }
 .question-actions { justify-content: space-between; align-items: center; }
 .quiet { color: var(--muted); background: transparent; border-color: transparent; }
 .option-cue { display: inline-block; margin-inline-start: .65em; font-size: .82rem; font-weight: 700; color: var(--green); }

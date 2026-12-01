@@ -68,7 +68,6 @@
   const currentLayout = () => hasLayout() ? state.layout : viewport.matches ? "mobile" : "desktop";
   let numbersOpen = true;
   let reviewing = false;
-  let advanceNotice = "";
 
   function save() {
     try {
@@ -274,7 +273,6 @@
     state.last = mode;
     showSetup = false;
     reviewing = false;
-    advanceNotice = "";
     save();
     render(true);
   }
@@ -392,15 +390,13 @@
       </div>`;
   }
 
-  function sessionPage(session) {
+  function questionCard(session) {
     const { index, entries, mode } = session;
-    const entry = entries[index];
-    const q = byId.get(entry.id);
+    const q = byId.get(entries[index].id);
     const selected = session.selections[index] || "";
     const submitted = !!session.graded[index];
     const exam = mode === "exam";
     const reveal = reviewing || (!exam && submitted);
-    const answered = exam && !reviewing ? Object.values(session.selections).filter(Boolean).length : Object.keys(session.graded).length;
     const marks = gradeKey(q);
     const orderedChoices = orderedOptions(q, session);
     const originalLetters = Object.keys(q.选项);
@@ -413,16 +409,6 @@
       const cue = !reveal ? "" : expected ? (chosen ? "已选对" : "正确选项") : chosen ? "选错了" : "";
       return `<button class="option ${appearance}" data-option="${letter}" data-display-option="${displayLetter}" aria-pressed="${chosen}"${reveal ? " disabled" : ""}><span class="letter">${displayLetter}</span><span>${escape(value)}${cue ? `<span class="option-cue">${cue}</span>` : ""}${reveal && shuffled ? `<span class="option-cue subtle">原卷 ${letter}</span>` : ""}</span></button>`;
     }).join("");
-    const start = Math.floor(index / 100) * 100;
-    const answerCard = entries.slice(start, start + 100).map((item, offset) => {
-      const i = start + offset;
-      const selectedAnswer = session.selections[i];
-      const status = session.graded[i] && (!exam || reviewing)
-        ? grade(byId.get(item.id), selectedAnswer) ? "right" : "wrong"
-        : selectedAnswer ? "selected" : "empty";
-      const label = { right: "答对", wrong: "答错", selected: "已选", empty: "未答" }[status];
-      return `<button class="number" data-index="${i}" data-state="${status}" aria-label="第 ${i + 1} 题，${label}"${i === index ? ' aria-current="step"' : ""}>${i + 1}</button>`;
-    }).join("");
     const atEnd = index === entries.length - 1;
     const navigation = reviewing
       ? `<button class="btn primary" data-action="${atEnd ? "result" : "next"}">${atEnd ? "返回结果" : "下一题"}</button>`
@@ -433,12 +419,49 @@
           : q.题型 === "多选题" ? `<button class="btn primary" data-action="grade"${selected ? "" : " disabled"}>提交所选答案</button>` : "";
     const showSkip = !exam && !reveal && !atEnd;
     const inSaved = !!state.savedQuestions[q.编号];
+    return `<article class="card question">
+        <div class="row"><div class="question-meta"><span class="tag">${q.题型}</span>${exam ? `<span class="subtle small">${examSpec[q.题型].points} 分</span>` : ""}<span class="subtle small">题库 #${q.编号}</span></div>
+          <button class="btn bookmark" data-action="bookmark" aria-pressed="${inSaved}" aria-label="收藏本题"><span aria-hidden="true">${inSaved ? "★" : "☆"}</span> ${inSaved ? "已收藏" : "收藏"}</button></div>
+        <h1 tabindex="-1">${escape(q.题干)}</h1>
+        <div class="option-settings">${shuffleToggle()}</div>
+        ${!reveal && !exam && q.题型 === "多选题" ? '<p class="question-hint subtle small">选齐所有答案后提交。</p>' : ""}
+        <div class="option-list" role="group" aria-label="${q.题型}选项">${options}</div>
+        ${reveal && shuffled ? '<p class="small subtle">答案与解析中的字母对应原卷选项。</p>' : ""}
+        ${reveal ? feedback(q, selected) : ""}
+        <div class="actions question-actions"><button class="btn" data-action="previous"${index ? "" : " disabled"}>上一题</button>
+          ${currentLayout() === "mobile" ? '<button class="btn card-trigger" data-action="open-card" aria-haspopup="dialog" aria-controls="mobile-answer-card">答题卡</button>' : ""}
+          <div class="forward-actions">${showSkip ? '<button class="btn quiet" data-action="skip">先跳过</button>' : ""}${navigation}</div></div>
+      </article>`;
+  }
+
+  function answerButton(session, i) {
+    const selected = session.selections[i];
+    const status = session.graded[i] && (session.mode !== "exam" || reviewing)
+      ? grade(byId.get(session.entries[i].id), selected) ? "right" : "wrong"
+      : selected ? "selected" : "empty";
+    const label = { right: "答对", wrong: "答错", selected: "已选", empty: "未答" }[status];
+    return `<button class="number" data-index="${i}" data-state="${status}" aria-label="第 ${i + 1} 题，${label}"${i === session.index ? ' aria-current="step"' : ""}>${i + 1}</button>`;
+  }
+
+  function answerGrid(session) {
+    const start = Math.floor(session.index / 100) * 100;
+    return session.entries.slice(start, start + 100).map((_, offset) => answerButton(session, start + offset)).join("");
+  }
+
+  function progressLabel(session, answered) {
+    return `第 ${n(session.index + 1)} / ${n(session.entries.length)} 题 · 已答 ${n(answered)}`;
+  }
+
+  function sessionPage(session) {
+    const { entries, mode } = session;
+    const exam = mode === "exam";
+    const answered = exam && !reviewing ? Object.values(session.selections).filter(Boolean).length : Object.keys(session.graded).length;
     const setupLabel = drillModes.has(mode) ? "更改覆盖题型"
       : { mistakes: "返回错题本", saved: "返回收藏题" }[mode] || "更改设置";
     const mobile = currentLayout() === "mobile";
     const answerTools = `
       ${entries.length > 100 ? `<form class="jump" id="jump"><input type="number" name="number" aria-label="跳转到题号" min="1" max="${entries.length}" inputmode="numeric" required placeholder="题号"><button class="btn" type="submit">跳题</button></form>` : ""}
-      <div class="numbers">${answerCard}</div>
+      <div class="numbers">${answerGrid(session)}</div>
       <div class="answer-legend"><span data-state="empty">未答</span>${exam && !reviewing ? '<span data-state="selected">已选</span>' : '<span data-state="right">答对</span><span data-state="wrong">答错</span>'}</div>`;
     const sessionTools = `
       ${!exam && !reviewing ? `<label class="auto-toggle"><input type="checkbox" id="auto-advance"${state.autoAdvance ? " checked" : ""}> 答对自动跳题</label>` : ""}
@@ -449,23 +472,10 @@
       </div>`;
     return `<div class="session">
       <header class="session-header">
-        <div class="row"><h2>${modeTitle(mode)}</h2><span class="session-counter">第 ${n(index + 1)} / ${n(entries.length)} 题 · 已答 ${n(answered)}</span></div>
+        <div class="row"><h2>${modeTitle(mode)}</h2><span class="session-counter">${progressLabel(session, answered)}</span></div>
         <progress class="session-progress" aria-label="本轮答题进度" max="${entries.length}" value="${answered}"></progress>
       </header>
-      <article class="card question">
-        <div class="row"><div class="question-meta"><span class="tag">${q.题型}</span>${exam ? `<span class="subtle small">${examSpec[q.题型].points} 分</span>` : ""}<span class="subtle small">题库 #${q.编号}</span></div>
-          <button class="btn bookmark" data-action="bookmark" aria-pressed="${inSaved}" aria-label="收藏本题"><span aria-hidden="true">${inSaved ? "★" : "☆"}</span> ${inSaved ? "已收藏" : "收藏"}</button></div>
-        ${advanceNotice ? `<p class="advance-notice">${advanceNotice}</p>` : ""}
-        <h1 tabindex="-1">${escape(q.题干)}</h1>
-        <div class="option-settings">${shuffleToggle()}</div>
-        ${!reveal && !exam && q.题型 === "多选题" ? '<p class="question-hint subtle small">选齐所有答案后提交。</p>' : ""}
-        <div class="option-list" role="group" aria-label="${q.题型}选项">${options}</div>
-        ${reveal && shuffled ? '<p class="small subtle">答案与解析中的字母对应原卷选项。</p>' : ""}
-        ${reveal ? feedback(q, selected) : ""}
-        <div class="actions question-actions"><button class="btn" data-action="previous"${index ? "" : " disabled"}>上一题</button>
-          ${mobile ? '<button class="btn card-trigger" data-action="open-card" aria-haspopup="dialog" aria-controls="mobile-answer-card">答题卡</button>' : ""}
-          <div class="forward-actions">${showSkip ? '<button class="btn quiet" data-action="skip">先跳过</button>' : ""}${navigation}</div></div>
-      </article>
+      ${questionCard(session)}
       ${mobile ? `<dialog class="answer-sheet" id="mobile-answer-card" aria-labelledby="sheet-title">
         <div class="row"><h2 id="sheet-title">答题卡</h2><button class="btn" data-action="close-card" autofocus>关闭</button></div>
         ${answerTools}${sessionTools}
@@ -525,7 +535,6 @@
       : next === "type" || next.startsWith("type/") ? "by-type" : pages.has(next) ? next : "home";
     showSetup = route !== "practice" && configurable.includes(route) && !(resume && state.sessions[route]);
     reviewing = false;
-    advanceNotice = "";
     const drill = drillModes.get(route);
     const questions = drill?.questions || (route === "practice" ? ordered : null);
     if (!showSetup && questions && !state.sessions[route]) {
@@ -562,7 +571,6 @@
       const session = state.sessions[route];
       const next = Number(new FormData(event.target).get("number")) - 1;
       if (Number.isInteger(next) && next >= 0 && next < session.entries.length) {
-        advanceNotice = "";
         session.index = next;
         state.last = route;
         save();
@@ -607,17 +615,48 @@
     save();
   });
 
+  function advanceToNextQuestion(session) {
+    const previous = session.index++;
+    const question = app.querySelector(".question");
+    const counter = app.querySelector(".session-counter");
+    const progress = app.querySelector(".session-progress");
+    const grid = app.querySelector(".numbers");
+    if (question && counter && progress && grid) {
+      question.outerHTML = questionCard(session);
+      const answered = Object.keys(session.graded).length;
+      counter.textContent = progressLabel(session, answered);
+      progress.value = answered;
+      if (session.index % 100 === 0) grid.innerHTML = answerGrid(session);
+      else {
+        grid.querySelector(`[data-index="${previous}"]`).outerHTML = answerButton(session, previous);
+        grid.querySelector(`[data-index="${session.index}"]`).outerHTML = answerButton(session, session.index);
+      }
+      const current = grid.querySelector("[aria-current]");
+      if (current && grid.clientHeight) {
+        const bottom = current.offsetTop + current.offsetHeight;
+        if (bottom > grid.scrollTop + grid.clientHeight) grid.scrollTop = bottom - grid.clientHeight;
+        else if (current.offsetTop < grid.scrollTop) grid.scrollTop = current.offsetTop;
+      }
+    } else render();
+    const heading = app.querySelector(".question h1");
+    heading?.focus({ preventScroll: true });
+    if (heading) {
+      const bounds = heading.getBoundingClientRect();
+      if (bounds.top < 0 || bounds.bottom > window.innerHeight) {
+        app.querySelector(".session-header")?.scrollIntoView({ block: "start" });
+      }
+    }
+    const status = document.getElementById("study-status");
+    if (status) status.textContent = `第 ${previous + 1} 题答对，已进入第 ${session.index + 1} 题`;
+  }
+
   function gradeCurrent(session, q) {
     const position = session.index;
     const correct = grade(q, session.selections[position]);
     session.graded[position] = true;
     recordGrade(q.编号, correct);
     if (correct && state.autoAdvance && position + 1 < session.entries.length) {
-      advanceNotice = "上一题答对了";
-      const status = document.getElementById("study-status");
-      if (status) status.textContent = `第 ${position + 1} 题答对，已进入第 ${position + 2} 题`;
-      session.index++;
-      render(true);
+      advanceToNextQuestion(session);
       return;
     }
     render();
@@ -649,7 +688,6 @@
       } else if (sheet?.open) sheet.close();
       return;
     }
-    advanceNotice = "";
     if (action === "setup" || action === "continue") {
       showSetup = action === "setup";
       reviewing = false;
