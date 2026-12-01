@@ -1,5 +1,8 @@
 (() => {
   const dialog = document.getElementById("account-dialog");
+  const site = document.getElementById("study-site");
+  const close = document.getElementById("account-close");
+  const hint = document.getElementById("account-hint");
   const open = document.getElementById("account-open");
   const form = document.getElementById("account-form");
   const status = document.getElementById("account-status");
@@ -13,20 +16,33 @@
 
   let account = null;
   function showAccount() {
-    open.textContent = account ? "我的账号" : "登录";
     form.hidden = !!account || !endpoint;
     logout.hidden = !account;
+    close.hidden = !account;
+    hint.hidden = !!account;
     status.textContent = account ? "已登录：" + account : endpoint ? "" : "账号服务尚未配置。";
   }
 
+  function loadScript(path) {
+    return new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = path;
+      script.onload = resolve;
+      script.onerror = reject;
+      document.head.append(script);
+    });
+  }
+
+  dialog.addEventListener("cancel", event => {
+    if (site.hidden) event.preventDefault();
+  });
   open.addEventListener("click", () => {
     showAccount();
     dialog.showModal();
   });
   logout.addEventListener("click", () => {
-    account = null;
-    showAccount();
-    status.textContent = "已退出登录，设备绑定保留。";
+    site.hidden = true;
+    location.reload();
   });
   form.addEventListener("submit", async event => {
     event.preventDefault();
@@ -51,6 +67,18 @@
         status.textContent = result.error || "暂时无法登录，请重试。";
         return;
       }
+      status.textContent = "正在载入题库…";
+      try {
+        await loadScript("bank.js");
+        dialog.close();
+        site.hidden = false;
+        await loadScript("study.js?v=3");
+      } catch {
+        site.hidden = true;
+        if (!dialog.open) dialog.showModal();
+        status.textContent = "题库加载失败，请重试。";
+        return;
+      }
       account = result.account;
       form.reset();
       showAccount();
@@ -61,4 +89,6 @@
       button.disabled = false;
     }
   });
+  showAccount();
+  dialog.showModal();
 })();
