@@ -491,7 +491,6 @@
 
   function render(focusHeading = false) {
     clearTimeout(autoAdvanceTimer);
-    if (globalThis.studyPapers?.renderRoute(location.hash.slice(1) || "courses", app)) return;
     const session = state.sessions[route];
     document.querySelectorAll("nav a").forEach(link => {
       const drill = drillModes.get(route);
@@ -532,12 +531,7 @@
   }
 
   function changeRoute() {
-    const next = location.hash.slice(1) || "courses";
-    if (globalThis.studyPapers?.renderRoute(next, app)) {
-      clearTimeout(autoAdvanceTimer);
-      window.scrollTo(0, 0);
-      return;
-    }
+    const next = location.hash.slice(1) || "home";
     const resume = next.startsWith("resume/") ? next.slice(7) : "";
     const configurable = ["practice", "random", "mistakes", "exam"];
     route = configurable.includes(resume) ? resume
