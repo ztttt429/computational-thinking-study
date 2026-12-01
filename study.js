@@ -70,6 +70,7 @@
   const layoutPicker = document.getElementById("layout-picker");
   const layoutSwitch = document.getElementById("layout-switch");
   const resaleNotice = document.getElementById("resale-notice");
+  const noticeContinue = document.getElementById("notice-continue");
   const watermark = document.getElementById("attribution-watermark");
   watermark.innerHTML = "<span>25科学计算班zy</span>".repeat(96);
   const viewport = matchMedia("(max-width: 760px)");
@@ -508,7 +509,8 @@
       else link.removeAttribute("aria-current");
     });
     if (route === "home") app.innerHTML = home();
-    else if (route === "exam" && isTrial) app.innerHTML = title("模拟考试", "登录后可按期末考试规格抽题。你可以先用试用题练习。");
+    else if (route === "exam" && isTrial) app.innerHTML = title("模拟考试", "完整模拟考试需要登录。") +
+      '<div class="actions"><a class="btn primary" href="#practice">直接试刷 30 道题</a></div>';
     else if (route === "by-type" || (showSetup && drillModes.has(route))) app.innerHTML = drillSettings(drillModes.get(route));
     else if (route === "progress") app.innerHTML = progressPage();
     else if (route === "mistakes" && (showSetup || !session)) app.innerHTML = mistakesHome();
@@ -803,6 +805,7 @@
     isTrial = enabled;
     practice = isTrial ? state.trial : state;
     configureQuestionPool();
+    noticeContinue.textContent = isTrial ? "我已知悉，继续试刷" : "我已知悉";
     changeRoute();
   }
   window.addEventListener("study-account-login", () => setTrial(false));
@@ -816,5 +819,6 @@
   applyLayout();
   applyMascotVisibility();
   changeRoute();
+  if (isTrial) noticeContinue.textContent = "我已知悉，继续试刷";
   resaleNotice.showModal();
 })();
