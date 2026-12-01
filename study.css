@@ -132,11 +132,20 @@ select { width: 100%; padding: 10px 36px 10px 11px; border-radius: 9px; border: 
 .tag { color: var(--accent-dark); background: var(--tint); border-radius: 100px; padding: 4px 10px; font-size: .875rem; font-weight: 650; }
 .option-list { display: grid; gap: 8px; }
 .option { display: flex; align-items: baseline; width: 100%; gap: 12px; min-height: 53px; padding: 11px 12px; background: #fff; border: 1px solid var(--border); border-radius: 10px; color: inherit; text-align: left; line-height: 1.5; overflow-wrap: anywhere; }
-.option:hover:not(:disabled), .option[aria-pressed=true] { border-color: #bd8b36; background: #fff1d0; }
+.option[aria-pressed=true], .option:active:not(:disabled) { border-color: #bd8b36; background: #fff1d0; }
+@media (hover: hover) {
+  .option:hover:not(:disabled, .advance-correct) { border-color: #bd8b36; background: #fff1d0; }
+}
 .option:disabled { opacity: 1; }
 .option.good, .option.missed { border-color: #86bfaa; background: #edf8f2; }
 .option.bad { border-color: #e1a1b0; background: #fff0f3; }
 .letter { flex: none; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 7px; background: #f8ecd0; color: #754b17; font-size: .85rem; font-weight: 750; }
+.question .advance-correct { border-color: #86bfaa; background: #edf8f2; color: var(--green); }
+.advance-correct .letter { background: #d8eee3; color: var(--green); }
+@media (prefers-reduced-motion: no-preference) {
+  .question-arriving { animation: question-arrive 120ms ease-out; }
+  @keyframes question-arrive { from { opacity: .8; } to { opacity: 1; } }
+}
 .feedback { margin-top: 15px; padding: 14px 16px; border-radius: 11px; background: #f8efd9; display: grid; gap: 7px; overflow-wrap: anywhere; }
 .feedback p { line-height: 1.58; }
 .feedback a { color: var(--accent-dark); text-decoration: underline; }

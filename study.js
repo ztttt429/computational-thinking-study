@@ -68,6 +68,7 @@
   const currentLayout = () => hasLayout() ? state.layout : viewport.matches ? "mobile" : "desktop";
   let numbersOpen = true;
   let reviewing = false;
+  let autoAdvanceTimer;
 
   function save() {
     try {
@@ -390,7 +391,7 @@
       </div>`;
   }
 
-  function questionCard(session) {
+  function questionCard(session, contentsOnly = false) {
     const { index, entries, mode } = session;
     const q = byId.get(entries[index].id);
     const selected = session.selections[index] || "";
@@ -419,7 +420,7 @@
           : q.题型 === "多选题" ? `<button class="btn primary" data-action="grade"${selected ? "" : " disabled"}>提交所选答案</button>` : "";
     const showSkip = !exam && !reveal && !atEnd;
     const inSaved = !!state.savedQuestions[q.编号];
-    return `<article class="card question">
+    const content = `
         <div class="row"><div class="question-meta"><span class="tag">${q.题型}</span>${exam ? `<span class="subtle small">${examSpec[q.题型].points} 分</span>` : ""}<span class="subtle small">题库 #${q.编号}</span></div>
           <button class="btn bookmark" data-action="bookmark" aria-pressed="${inSaved}" aria-label="收藏本题"><span aria-hidden="true">${inSaved ? "★" : "☆"}</span> ${inSaved ? "已收藏" : "收藏"}</button></div>
         <h1 tabindex="-1">${escape(q.题干)}</h1>
@@ -431,7 +432,8 @@
         <div class="actions question-actions"><button class="btn" data-action="previous"${index ? "" : " disabled"}>上一题</button>
           ${currentLayout() === "mobile" ? '<button class="btn card-trigger" data-action="open-card" aria-haspopup="dialog" aria-controls="mobile-answer-card">答题卡</button>' : ""}
           <div class="forward-actions">${showSkip ? '<button class="btn quiet" data-action="skip">先跳过</button>' : ""}${navigation}</div></div>
-      </article>`;
+      `;
+    return contentsOnly ? content : `<article class="card question">${content}</article>`;
   }
 
   function answerButton(session, i) {
@@ -488,6 +490,7 @@
   }
 
   function render(focusHeading = false) {
+    clearTimeout(autoAdvanceTimer);
     const session = state.sessions[route];
     document.querySelectorAll("nav a").forEach(link => {
       const drill = drillModes.get(route);
@@ -622,7 +625,8 @@
     const progress = app.querySelector(".session-progress");
     const grid = app.querySelector(".numbers");
     if (question && counter && progress && grid) {
-      question.outerHTML = questionCard(session);
+      question.innerHTML = questionCard(session, true);
+      for (const part of question.querySelectorAll("h1, .option-list")) part.classList.add("question-arriving");
       const answered = Object.keys(session.graded).length;
       counter.textContent = progressLabel(session, answered);
       progress.value = answered;
@@ -638,6 +642,7 @@
         else if (current.offsetTop < grid.scrollTop) grid.scrollTop = current.offsetTop;
       }
     } else render();
+    save();
     const heading = app.querySelector(".question h1");
     heading?.focus({ preventScroll: true });
     if (heading) {
@@ -650,13 +655,18 @@
     if (status) status.textContent = `第 ${previous + 1} 题答对，已进入第 ${session.index + 1} 题`;
   }
 
-  function gradeCurrent(session, q) {
+  function gradeCurrent(session, q, button) {
     const position = session.index;
     const correct = grade(q, session.selections[position]);
     session.graded[position] = true;
     recordGrade(q.编号, correct);
     if (correct && state.autoAdvance && position + 1 < session.entries.length) {
-      advanceToNextQuestion(session);
+      button.classList.add("advance-correct");
+      if (button.dataset.option) button.querySelector(".letter").textContent = "✓";
+      else button.textContent = "✓ 回答正确";
+      autoAdvanceTimer = setTimeout(() => {
+        if (state.sessions[route] === session && session.index === position) advanceToNextQuestion(session);
+      }, 160);
       return;
     }
     render();
@@ -719,7 +729,7 @@
       session.selections[position] = q.题型 === "多选题"
         ? current.includes(option) ? current.replace(option, "") : current + option
         : option;
-      if (route !== "exam" && q.题型 !== "多选题") gradeCurrent(session, q);
+      if (route !== "exam" && q.题型 !== "多选题") gradeCurrent(session, q, button);
       else {
         render();
         app.querySelector(`[data-option="${option}"]`)?.focus({ preventScroll: true });
@@ -728,7 +738,7 @@
       session.index = index !== undefined ? Number(index) : position + (action === "previous" ? -1 : 1);
       render(true);
     } else if (action === "grade" && !session.graded[position] && session.selections[position]) {
-      gradeCurrent(session, q);
+      gradeCurrent(session, q, button);
     } else if (action === "finish" && !session.finished) {
       const exam = route === "exam";
       const answered = exam ? Object.values(session.selections).filter(Boolean).length : Object.keys(session.graded).length;
