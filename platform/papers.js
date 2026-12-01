@@ -18,13 +18,37 @@
  const step=(prev,next,prevLabel,nextLabel)=>`<nav class="sp-step" aria-label="翻页">${prev?link(prev,prevLabel):`<span class="sp-btn sp-disabled" aria-disabled="true">${prevLabel}</span>`}${next?link(next,nextLabel,'sp-btn sp-primary'):`<span class="sp-btn sp-disabled" aria-disabled="true">${nextLabel}</span>`}</nav>`;
  function paper(c,p){let i=c.papers.indexOf(p);return back(path(c.id),c.title)+heading(p.title,`${p.questions.length} 道题 · ${p.note||p.category}`)+`<div class="sp-downloads">${pdfButtons(p)||'<span>暂无 PDF</span>'}</div>`+p.questions.map((q,j)=>question(c,p,q,j,false)).join('')+step(i>0?path(c.id,c.papers[i-1].id):'',i+1<c.papers.length?path(c.id,c.papers[i+1].id):'','上一套','下一套');}
  function detail(c,p,q){let i=p.questions.indexOf(q);return back(path(c.id,p.id),p.title)+heading('题目详情',p.note||'')+question(c,p,q,i,true)+step(i>0?path(c.id,p.id,p.questions[i-1].id):'',i+1<p.questions.length?path(c.id,p.id,p.questions[i+1].id):'','上一题','下一题');}
+ // Load the bundled renderer only when a paper is displayed. No CDN.
+ let mathReady, mathQueue=Promise.resolve();
+ const mathSrc='platform/vendor/tex-svg.js';
+ function ensureMath(){
+  if(globalThis.MathJax?.startup?.promise && globalThis.MathJax?.typesetPromise)return globalThis.MathJax.startup.promise.then(()=>globalThis.MathJax);
+  if(!mathReady){
+   mathReady=new Promise((resolve,reject)=>{
+    globalThis.MathJax={startup:{typeset:false},tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]']],packages:{'[-]':['autoload','require']}},svg:{fontCache:'local'},options:{enableMenu:false}};
+    const script=document.createElement('script');script.src=mathSrc;script.onload=()=>globalThis.MathJax.startup.promise.then(()=>resolve(globalThis.MathJax),reject);script.onerror=()=>reject(new Error('公式引擎加载失败'));document.head.append(script);
+   }).catch(error=>{mathReady=null;throw error;});
+  }
+  return mathReady;
+ }
+ function typesetPage(page){
+  if(!page.querySelector('.sp-math'))return;
+  mathQueue=mathQueue.catch(()=>{}).then(async()=>{
+   if(!page.isConnected)return;
+   const mj=await ensureMath(); if(!page.isConnected)return;
+   await mj.typesetPromise([...page.querySelectorAll('.sp-math')]);
+  }).catch(error=>{if(page.isConnected){const msg=document.createElement('p');msg.className='sp-math-error';msg.textContent='公式渲染失败，请刷新重试。';page.prepend(msg);}console.error(error);});
+ }
  function renderRoute(route,app){if(route!=='courses' && route!=='papers' && !route.startsWith('papers/'))return false;
   const site=document.getElementById('study-site');if(!site||site.hidden)return false; // 仅复用现有登录后的界面；不是服务端授权。
   let markup;try{const [,cid,pid,qid,...extra]=route.split('/').map(decodeURIComponent);const c=catalog.find(c=>c.id===cid);const p=c?.papers.find(p=>p.id===pid);const q=p?.questions.find(q=>q.id===qid);
    if(extra.length)markup=back('#courses','全部课程')+empty('页面不存在。');
    else if(route==='courses'||route==='papers')markup=home();else if(!c||pid&&!p||qid&&!q)markup=back('#courses','全部课程')+empty('页面不存在。');else markup=q?detail(c,p,q):p?paper(c,p):course(c);
   }catch{markup=back('#courses','全部课程')+empty('链接无效。');}
+  const previous=app.querySelector('.sp-page');
+  if(previous&&globalThis.MathJax?.typesetClear)globalThis.MathJax.typesetClear([previous]);
   app.innerHTML=`<section class="sp-page">${markup}</section>`;
+  typesetPage(app.firstElementChild);
   document.querySelectorAll('.top nav a,.mobile-nav a').forEach(a=>{if(a.hash==='#courses')a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});
   return true;
  }
