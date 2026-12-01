@@ -402,11 +402,15 @@
       ${sources.map(source => `<a class="small" href="${escape(source.链接)}" target="_blank" rel="noopener noreferrer">${escape(source.标题)}</a>`).join("")}`;
   }
 
-  function feedback(q, selected) {
+  function feedback(q, selected, missed, extra) {
     const correct = grade(q, selected);
-    const statusClass = !selected ? "subtle" : correct ? "good-text" : "bad-text";
-    const result = !selected ? "未作答" : correct ? "回答正确" : "回答错误";
-    return `<div class="feedback" role="status"><strong class="${statusClass}">${result}</strong>${answerExplanation(q)}</div>`;
+    const result = !selected ? "未作答" : correct ? "回答正确" : missed && extra ? "有漏选，也有错选"
+      : missed ? "漏选了正确选项" : extra ? "选了错误选项" : "回答错误";
+    return `<div class="feedback" role="status" tabindex="-1"><strong class="${!selected ? "subtle" : correct ? "good-text" : "bad-text"}">${result}</strong>
+      ${selected && (missed || extra) ? `<div class="option-results">
+        ${missed ? `<span class="missed-cue">漏选 ${missed}</span>` : ""}
+        ${extra ? `<span class="bad-text">错选 ${extra}</span>` : ""}
+      </div>` : ""}${answerExplanation(q)}</div>`;
   }
 
   function totalsForSession(session) {
@@ -454,13 +458,19 @@
     const orderedChoices = orderedOptions(q, session);
     const originalLetters = Object.keys(q.选项);
     const shuffled = orderedChoices.some(([letter], i) => letter !== originalLetters[i]);
+    const multiple = q.题型 === "多选题";
+    const missed = [], extra = [];
     const options = orderedChoices.map(([letter, value], i) => {
       const displayLetter = originalLetters[i];
       const chosen = selected.includes(letter);
       const expected = marks.includes(letter);
+      if (multiple && expected && !chosen) missed.push(displayLetter);
+      if (multiple && chosen && !expected) extra.push(displayLetter);
       const appearance = !reveal ? "" : expected ? (chosen ? "good" : "missed") : chosen ? "bad" : "";
-      const cue = !reveal ? "" : expected ? (chosen ? "已选对" : "正确选项") : chosen ? "选错了" : "";
-      return `<button class="option ${appearance}" data-option="${letter}" data-display-option="${displayLetter}" aria-pressed="${chosen}"${reveal ? " disabled" : ""}><span class="letter">${displayLetter}</span><span>${escape(value)}${cue ? `<span class="option-cue">${cue}</span>` : ""}${reveal && shuffled ? `<span class="option-cue subtle">原卷 ${letter}</span>` : ""}</span></button>`;
+      const cue = !reveal ? "" : expected ? (chosen ? "选对" : multiple && selected ? "漏选" : "正确选项") : chosen ? "错选" : "";
+      return `<button class="option ${appearance}" data-option="${letter}" data-display-option="${displayLetter}" ${multiple ? `role="checkbox" aria-checked="${chosen}"` : `aria-pressed="${chosen}"`}${reveal ? " disabled" : ""}>
+        ${multiple ? '<span class="option-check" aria-hidden="true"></span>' : ""}
+        <span class="letter">${displayLetter}</span><span>${escape(value)}${cue ? `<span class="option-cue">${cue}</span>` : ""}${reveal && shuffled ? `<span class="option-cue subtle">原卷 ${letter}</span>` : ""}</span></button>`;
     }).join("");
     const atEnd = index === entries.length - 1;
     const navigation = reviewing
@@ -477,10 +487,10 @@
           <button class="btn bookmark" data-action="bookmark" aria-pressed="${inSaved}" aria-label="收藏本题"><span aria-hidden="true">${inSaved ? "★" : "☆"}</span> ${inSaved ? "已收藏" : "收藏"}</button></div>
         <h1 tabindex="-1">${escape(q.题干)}</h1>
         <div class="option-settings">${shuffleToggle()}</div>
-        ${!reveal && !exam && q.题型 === "多选题" ? '<p class="question-hint subtle small">选齐所有答案后提交。</p>' : ""}
+        ${!reveal && multiple ? `<div class="row question-hint small"><span class="subtle">勾选所有符合题意的选项。</span><span class="choice-count" role="status">已选 ${selected.length} 项</span></div>` : ""}
         <div class="option-list" role="group" aria-label="${q.题型}选项">${options}</div>
         ${reveal && shuffled ? '<p class="small subtle">答案与解析中的字母对应原卷选项。</p>' : ""}
-        ${reveal ? feedback(q, selected) : ""}
+        ${reveal ? feedback(q, selected, missed.join("、"), extra.join("、")) : ""}
         <div class="actions question-actions"><button class="btn" data-action="previous"${index ? "" : " disabled"}>上一题</button>
           ${currentLayout() === "mobile" ? '<button class="btn card-trigger" data-action="open-card" aria-haspopup="dialog" aria-controls="mobile-answer-card">答题卡</button>' : ""}
           <div class="forward-actions">${showSkip ? '<button class="btn quiet" data-action="skip">先跳过</button>' : ""}${navigation}</div></div>
@@ -741,7 +751,8 @@
       return;
     }
     render();
-    app.querySelector('.question [data-action="next"], .question [data-action="finish"]')?.focus({ preventScroll: true });
+    if (q.题型 === "多选题") app.querySelector(".question .feedback")?.focus();
+    else app.querySelector('.question [data-action="next"], .question [data-action="finish"]')?.focus({ preventScroll: true });
   }
 
   app.addEventListener("click", event => {
@@ -808,7 +819,17 @@
       session.selections[position] = q.题型 === "多选题"
         ? current.includes(option) ? current.replace(option, "") : current + option
         : option;
-      if (route !== "exam" && q.题型 !== "多选题") gradeCurrent(session, q, button);
+      if (q.题型 === "多选题") {
+        const selected = session.selections[position];
+        button.setAttribute("aria-checked", String(selected.includes(option)));
+        app.querySelector(".choice-count").textContent = `已选 ${selected.length} 项`;
+        if (route === "exam") {
+          const answered = Object.values(session.selections).filter(Boolean).length;
+          app.querySelector(".session-counter").textContent = progressLabel(session, answered);
+          app.querySelector(".session-progress").value = answered;
+          app.querySelector(`.numbers [data-index="${position}"]`).outerHTML = answerButton(session, position);
+        } else app.querySelector('[data-action="grade"]').disabled = !selected;
+      } else if (route !== "exam") gradeCurrent(session, q, button);
       else {
         render();
         app.querySelector(`[data-option="${option}"]`)?.focus({ preventScroll: true });

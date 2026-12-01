@@ -120,6 +120,11 @@ select { width: 100%; padding: 10px 36px 10px 11px; border-radius: 9px; border: 
 .quiet { color: var(--muted); background: transparent; border-color: transparent; }
 .option-cue { display: inline-block; margin-inline-start: .65em; font-size: .82rem; font-weight: 700; color: var(--green); }
 .option.bad .option-cue { color: var(--red); }
+.option.missed .option-cue, .missed-cue { color: #784909; }
+.option[role="checkbox"] .option-cue { display: table; margin: 3px 0 0; }
+.choice-count { font-weight: 700; }
+.option-results { display: flex; gap: 8px; flex-wrap: wrap; }
+.option-results span { padding: 3px 8px; border: 1px solid currentColor; border-radius: 6px; font-weight: 650; }
 .question-hint { margin: -9px 0 12px; }
 .jump { display: flex; gap: 7px; margin-top: 8px; }
 .jump input { width: 100%; min-width: 0; border: 1px solid var(--border); border-radius: 8px; padding: 7px; }
@@ -132,12 +137,16 @@ select { width: 100%; padding: 10px 36px 10px 11px; border-radius: 9px; border: 
 .tag { color: var(--accent-dark); background: var(--tint); border-radius: 100px; padding: 4px 10px; font-size: .875rem; font-weight: 650; }
 .option-list { display: grid; gap: 8px; }
 .option { display: flex; align-items: baseline; width: 100%; gap: 12px; min-height: 53px; padding: 11px 12px; background: #fff; border: 1px solid var(--border); border-radius: 10px; color: inherit; text-align: left; line-height: 1.5; overflow-wrap: anywhere; }
-.option[aria-pressed=true], .option:active:not(:disabled) { border-color: #bd8b36; background: #fff1d0; }
+.option[aria-pressed=true], .option[aria-checked=true], .option:active:not(:disabled) { border-color: #bd8b36; background: #fff1d0; }
 @media (hover: hover) {
   .option:hover:not(:disabled, .advance-correct) { border-color: #bd8b36; background: #fff1d0; }
 }
 .option:disabled { opacity: 1; }
-.option.good, .option.missed { border-color: #86bfaa; background: #edf8f2; }
+.option.good { border-color: #86bfaa; background: #edf8f2; }
+.option.missed { border-color: #bb812d; border-style: dashed; background: #fff4dc; }
+.option-check { flex: none; display: inline-grid; place-items: center; width: 20px; height: 20px; border: 2px solid #896f50; align-self: flex-start; margin-top: 3px; border-radius: 4px; }
+.option[aria-checked=true] .option-check { background: var(--accent-dark); border-color: var(--accent-dark); color: #fff; }
+.option[aria-checked=true] .option-check::after { content: "✓"; font-size: 13px; line-height: 1; }
 .option.bad { border-color: #e1a1b0; background: #fff0f3; }
 .letter { flex: none; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 7px; background: #f8ecd0; color: #754b17; font-size: .85rem; font-weight: 750; }
 .question .advance-correct { border-color: #86bfaa; background: #edf8f2; color: var(--green); }
