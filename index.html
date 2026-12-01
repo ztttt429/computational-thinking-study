@@ -6,12 +6,12 @@
   <meta name="description" content="计算思维 2025 级与 2026 级题库，支持按题型练习、随机刷题和模拟考试。">
   <meta name="theme-color" content="#fff8de">
   <title>计算思维 · 刷题</title>
-  <link rel="stylesheet" href="study.css?v=6">
+  <link rel="stylesheet" href="study.css?v=7">
   <script defer src="account-config.js"></script>
   <script defer src="account.js?v=8"></script>
   <script defer src="bank.js"></script>
   <script defer src="bank-2026.js?v=1"></script>
-  <script defer src="study.js?v=12"></script>
+  <script defer src="study.js?v=13"></script>
 </head>
 <body>
   <div id="study-site">
@@ -29,6 +29,7 @@
         <a href="#progress">我的进度</a>
       </nav>
       <div class="actions" style="margin:0;gap:6px">
+        <button class="btn layout-switch" id="settings-open" type="button" aria-haspopup="dialog" aria-controls="display-settings">设置</button>
         <button class="btn layout-switch" id="account-open" type="button" aria-haspopup="dialog" aria-controls="account-dialog">登录</button>
         <button class="btn layout-switch" id="layout-switch" type="button" aria-haspopup="dialog" aria-controls="layout-picker">切换界面</button>
       </div>
@@ -39,31 +40,31 @@
     <a href="#home"><span aria-hidden="true">⌂</span>首页</a>
     <a href="#progress"><span aria-hidden="true">▥</span>进度</a>
   </nav>
-  <dialog class="layout-picker resale-notice" id="resale-notice" aria-labelledby="resale-title">
-    <form method="dialog">
-      <h2 id="resale-title">购买渠道说明</h2>
-      <p>本站仅对公开题库进行收集和整理，方便大家学习和练习。</p>
-      <p>不允许对本刷题网页或整理后的题库进行营利性转卖。</p>
-      <p>本站官方 QQ 为 <strong>1349391078</strong>。如果你是向其他人付费购买的，请加这个 QQ 联系我，并附上商品链接或相关截图，方便核实。</p>
-      <p>核实后，我会联系售卖方，要求对方为你退款。</p>
-      <p class="notice-footnote">注：同一售卖方被多人举报时，经核实后，第一位提供有效线索的举报者可免费使用本站。</p>
-      <div class="actions"><button type="submit" class="btn primary" id="notice-continue" autofocus>我已知悉</button></div>
-    </form>
-  </dialog>
   <dialog class="layout-picker" id="layout-picker" aria-labelledby="layout-title">
     <form method="dialog">
-      <div class="row"><h2 id="layout-title">选择刷题界面</h2><button type="submit" class="btn quiet" value="cancel" id="layout-cancel" hidden>取消</button></div>
+      <div class="row"><h2 id="layout-title">选择刷题界面</h2><button type="submit" class="btn quiet" value="cancel">取消</button></div>
       <div class="layout-options">
         <button type="submit" value="mobile" class="layout-option"><span class="layout-device phone" aria-hidden="true"></span><strong>手机版</strong><span class="subtle">单栏答题 · 底部导航</span></button>
         <button type="submit" value="desktop" class="layout-option"><span class="layout-device computer" aria-hidden="true"></span><strong>电脑版</strong><span class="subtle">双栏答题 · 右侧答题卡</span></button>
-        <button type="submit" value="focus" class="layout-option"><span class="layout-symbol" aria-hidden="true">◎</span><strong>专注版</strong><span class="subtle">居中刷题 · 按需打开答题卡</span></button>
-        <button type="submit" value="reading" class="layout-option"><span class="layout-symbol" aria-hidden="true">Aa</span><strong>大字版</strong><span class="subtle">大字号 · 宽间距和大按钮</span></button>
       </div>
       <p class="subtle small">随时可以在页头切换界面。</p>
     </form>
   </dialog>
+  <dialog class="layout-picker" id="display-settings" aria-labelledby="settings-title">
+    <form method="dialog">
+      <div class="row"><h2 id="settings-title">显示设置</h2><button class="btn quiet" type="submit">完成</button></div>
+      <div class="display-fields">
+        <label>背景主题<select name="theme"><option value="mascot">奶蛙版（默认）</option><option value="paper">浅白</option><option value="mint">浅绿</option></select></label>
+        <label>题目字号<select name="size"><option value="normal">标准</option><option value="large">大</option><option value="larger">特大</option></select></label>
+        <label>阅读间距<select name="spacing"><option value="normal">标准</option><option value="relaxed">宽松</option></select></label>
+        <label class="auto-toggle"><input type="checkbox" name="focus"> 专注做题（收起常驻答题卡和底部导航）</label>
+      </div>
+      <button class="btn quiet" type="button" id="settings-reset">恢复默认</button>
+      <p class="subtle small">改动即时应用，并保存在当前浏览器。</p>
+    </form>
+  </dialog>
   <p id="study-status" class="visually-hidden" role="status"></p>
-  <footer class="shell footer"><span>计算思维题库</span><button type="button" class="footer-notice" id="open-resale-notice" aria-haspopup="dialog" aria-controls="resale-notice">使用公告</button><span>练习记录保存在当前浏览器</span></footer>
+  <footer class="shell footer"><span>计算思维题库</span><span>练习记录保存在当前浏览器</span></footer>
   </div>
   <dialog class="layout-picker account-dialog" id="account-dialog" aria-labelledby="account-title">
     <header class="account-header">

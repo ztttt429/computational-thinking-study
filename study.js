@@ -88,15 +88,23 @@
   let showSetup = false;
   const layoutPicker = document.getElementById("layout-picker");
   const layoutSwitch = document.getElementById("layout-switch");
-  const resaleNotice = document.getElementById("resale-notice");
-  const noticeContinue = document.getElementById("notice-continue");
+  const displayDialog = document.getElementById("display-settings");
+  const displayForm = displayDialog?.querySelector("form");
   const watermark = document.getElementById("attribution-watermark");
   watermark.innerHTML = "<span>25科学计算班zy</span>".repeat(96);
   const viewport = matchMedia("(max-width: 760px)");
-  const layoutNames = { mobile: "手机版", desktop: "电脑版", focus: "专注版", reading: "大字版" };
+  const layoutNames = { mobile: "手机版", desktop: "电脑版" };
+  const displayDefaults = { theme: "mascot", size: "normal", spacing: "normal", focus: false };
+  let display = { ...displayDefaults, focus: state.layout === "focus", size: state.layout === "reading" ? "large" : "normal" };
+  const hadLegacyLayout = state.layout === "focus" || state.layout === "reading";
+  try {
+    const stored = JSON.parse(localStorage.getItem("ct-study-display-v1"));
+    if (stored) display = { ...displayDefaults, ...stored };
+    else if (hadLegacyLayout) localStorage.setItem("ct-study-display-v1", JSON.stringify(display));
+  } catch {}
   const hasLayout = () => Object.hasOwn(layoutNames, state.layout);
   const currentLayout = () => hasLayout() ? state.layout : viewport.matches ? "mobile" : "desktop";
-  const usesAnswerSheet = () => currentLayout() !== "desktop";
+  const usesAnswerSheet = () => currentLayout() === "mobile" || display.focus;
   let numbersOpen = true;
   let reviewing = false;
   let autoAdvanceTimer;
@@ -111,8 +119,11 @@
 
   function applyLayout() {
     const layout = currentLayout();
-    document.documentElement.dataset.layout = usesAnswerSheet() ? "mobile" : "desktop";
-    document.documentElement.dataset.presentation = layout;
+    document.documentElement.dataset.layout = layout;
+    document.documentElement.dataset.theme = display.theme;
+    document.documentElement.dataset.textSize = display.size;
+    document.documentElement.dataset.spacing = display.spacing;
+    document.documentElement.toggleAttribute("data-focus", display.focus);
     layoutSwitch.textContent = layoutNames[layout] + " · 切换";
   }
 
@@ -121,26 +132,43 @@
   }
 
   function openLayoutPicker() {
-    document.getElementById("layout-cancel").hidden = !hasLayout();
     for (const button of layoutPicker.querySelectorAll(".layout-option")) {
-      if (hasLayout() && state.layout === button.value) button.setAttribute("aria-current", "true");
+      if (currentLayout() === button.value) button.setAttribute("aria-current", "true");
       else button.removeAttribute("aria-current");
     }
     layoutPicker.showModal();
   }
 
   layoutSwitch.addEventListener("click", openLayoutPicker);
-  document.getElementById("open-resale-notice").addEventListener("click", () => resaleNotice.showModal());
-  resaleNotice.addEventListener("close", () => {
-    if (!hasLayout()) openLayoutPicker();
+  function syncDisplayForm() {
+    for (const name of ["theme", "size", "spacing"]) displayForm.elements[name].value = display[name];
+    displayForm.elements.focus.checked = display.focus;
+  }
+  function updateDisplay(next) {
+    const focusChanged = display.focus !== next.focus;
+    display = next;
+    try {
+      localStorage.setItem("ct-study-display-v1", JSON.stringify(display));
+    } catch {}
+    applyLayout();
+    if (focusChanged) render();
+  }
+  document.getElementById("settings-open")?.addEventListener("click", () => {
+    syncDisplayForm();
+    displayDialog.showModal();
   });
-  layoutPicker.addEventListener("cancel", event => {
-    if (!hasLayout()) event.preventDefault();
+  displayForm?.addEventListener("change", () => {
+    const values = new FormData(displayForm);
+    updateDisplay({ theme: values.get("theme"), size: values.get("size"), spacing: values.get("spacing"), focus: values.has("focus") });
+  });
+  document.getElementById("settings-reset")?.addEventListener("click", () => {
+    updateDisplay({ ...displayDefaults });
+    syncDisplayForm();
   });
   layoutPicker.addEventListener("submit", event => {
     event.preventDefault();
     const choice = event.submitter?.value;
-    if (choice === "cancel" && hasLayout()) {
+    if (choice === "cancel") {
       layoutPicker.close();
       return;
     }
@@ -871,7 +899,7 @@
 
   document.addEventListener("keydown", event => {
     if (event.defaultPrevented || event.repeat || event.isComposing || event.ctrlKey || event.metaKey || event.altKey ||
-        resaleNotice.open || layoutPicker.open || document.getElementById("account-dialog")?.open || document.getElementById("mobile-answer-card")?.open ||
+        displayDialog?.open || layoutPicker.open || document.getElementById("account-dialog")?.open || document.getElementById("mobile-answer-card")?.open ||
         event.target.closest?.("input, select, textarea, [contenteditable], a, summary")) return;
     const question = app.querySelector(".question");
     if (!question) return;
@@ -907,7 +935,6 @@
     isTrial = enabled;
     practice = isTrial ? state.trial : state;
     configureQuestionPool();
-    noticeContinue.textContent = isTrial ? "我已知悉，继续试刷" : "我已知悉";
     changeRoute();
   }
   window.addEventListener("study-account-login", () => setTrial(false));
@@ -921,6 +948,5 @@
   applyLayout();
   applyMascotVisibility();
   changeRoute();
-  if (isTrial) noticeContinue.textContent = "我已知悉，继续试刷";
-  resaleNotice.showModal();
+  if (!hasLayout() && !hadLegacyLayout) openLayoutPicker();
 })();
