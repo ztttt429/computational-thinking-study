@@ -17,16 +17,24 @@
   };
   const examCount = kinds.reduce((sum, kind) => sum + examSpec[kind].count, 0);
   const examFull = kinds.reduce((sum, kind) => sum + examSpec[kind].count * examSpec[kind].points, 0);
-  const fullOrdered = [...fullBank].sort((a, b) => a.编号 - b.编号);
-  const trialBank = new Set(kinds.flatMap(kind => fullOrdered.filter(q => q.题型 === kind).slice(0, 10)));
+  const banks = new Map([["2025", fullBank], ["2026", globalThis.studyBank2026]].filter(([, bank]) => Array.isArray(bank) && bank.length));
+  const cohortPicker = document.getElementById("study-cohort");
+  const cohortOf = q => q.届别 || "2025";
+  const questionId = q => cohortOf(q) === "2025" ? q.编号 : `2026:${q.编号}`;
+  for (const [year, bank] of banks) {
+    banks.set(year, bank.map(q => ({ ...q, 届别: year })).sort((a, b) => a.编号 - b.编号));
+  }
+  const byId = new Map([...banks.values()].flat().map(q => [questionId(q), q]));
+  let cohort = "2025";
   const accountButton = document.getElementById("account-open");
   let isTrial = !!accountButton;
-  let ordered, byId, byType;
+  let ordered, byType;
   const typeKeys = Object.keys(typeModes);
   const drillModes = new Map();
   function configureQuestionPool() {
+    const fullOrdered = banks.get(cohort);
+    const trialBank = new Set(kinds.flatMap(kind => fullOrdered.filter(q => q.题型 === kind).slice(0, 10)));
     ordered = isTrial ? fullOrdered.filter(q => trialBank.has(q)) : fullOrdered;
-    byId = new Map(ordered.map(q => [q.编号, q]));
     byType = new Map(typeKeys.map(mode => [mode, ordered.filter(q => q.题型 === typeModes[mode])]));
     for (let mask = 1; mask < 2 ** typeKeys.length; mask++) {
       const types = typeKeys.filter((_, index) => mask & (1 << index));
@@ -37,33 +45,47 @@
       }
     }
   }
-  configureQuestionPool();
-
-  const key = "ct-study-site-v1";
+  const stateKey = year => year === "2025" ? "ct-study-site-v1" : "ct-study-site-v1-2026";
+  const cohortKey = "ct-study-cohort-v1";
   const fresh = () => ({ stats: {}, sessions: {}, exams: [], savedQuestions: {}, last: null,
     trial: { sessions: {}, last: null }, autoAdvance: true, shuffleOptions: false, layout: null });
   let storageAvailable = true;
-  let state = fresh();
-  try {
-    const saved = localStorage.getItem(key);
-    if (saved) {
-      state = { ...state, ...JSON.parse(saved) };
-      for (const [mode, session] of Object.entries(state.sessions)) {
-        if (session.paper) delete state.sessions[mode];
+  const states = new Map();
+  for (const [year, bank] of banks) {
+    let data = fresh();
+    try {
+      const saved = localStorage.getItem(stateKey(year));
+      if (saved) data = { ...data, ...JSON.parse(saved) };
+      for (const [mode, session] of Object.entries(data.sessions)) {
+        if (session.paper) delete data.sessions[mode];
       }
-      const old = state.sessions.type;
+      const old = data.sessions.type;
       if (old) {
-        const kind = fullOrdered.find(q => q.编号 === old.entries[0]?.id)?.题型;
+        const kind = bank.find(q => questionId(q) === old.entries[0]?.id)?.题型;
         const mode = Object.keys(typeModes).find(key => typeModes[key] === kind);
-        if (mode && !state.sessions[mode]) state.sessions[mode] = { ...old, mode };
-        if (state.last === "type") state.last = mode || null;
-        delete state.sessions.type;
+        if (mode && !data.sessions[mode]) data.sessions[mode] = { ...old, mode };
+        if (data.last === "type") data.last = mode || null;
+        delete data.sessions.type;
       }
+    } catch {
+      storageAvailable = false;
     }
+    states.set(year, data);
+  }
+  try {
+    const savedCohort = localStorage.getItem(cohortKey);
+    if (cohortPicker && banks.has(savedCohort)) cohort = savedCohort;
   } catch {
     storageAvailable = false;
   }
+  if (cohortPicker) {
+    cohortPicker.querySelector('[value="2026"]').disabled = !banks.has("2026");
+    cohortPicker.value = cohort;
+  }
+  let state = states.get(cohort);
+  state.layout ||= states.get("2025").layout;
   let practice = isTrial ? state.trial : state;
+  configureQuestionPool();
   let route = "home";
   let hideMascot = false;
   let showSetup = false;
@@ -80,9 +102,9 @@
   let reviewing = false;
   let autoAdvanceTimer;
 
-  function save() {
+  function save(year = cohort) {
     try {
-      localStorage.setItem(key, JSON.stringify(state));
+      localStorage.setItem(stateKey(year), JSON.stringify(states.get(year)));
     } catch {
       storageAvailable = false;
     }
@@ -143,8 +165,12 @@
     return `按题型练习 · ${drill.types.map(type => typeModes[type]).join("、")}${drill.order === "random" ? "（随机）" : ""}`;
   }
 
+  function answerFor(q) {
+    return q.核对状态 === "建议修正" ? q.建议答案 : q.原始答案;
+  }
+
   function gradeKey(q) {
-    const answer = q.核对状态 === "建议修正" ? q.建议答案 : q.原始答案;
+    const answer = answerFor(q);
     return q.题型 === "判断题"
       ? Object.keys(q.选项).find(letter => q.选项[letter] === answer)
       : [...answer].sort().join("");
@@ -155,20 +181,23 @@
   }
 
   function recordGrade(id, correct) {
-    const item = state.stats[id] ?? { count: 0, correct: 0, wrong: 0, mastered: false };
+    const year = cohortOf(byId.get(id));
+    const stats = states.get(year).stats;
+    const item = stats[id] ?? { count: 0, correct: 0, wrong: 0, mastered: false };
     item.count++;
     if (correct) item.correct++;
     else item.wrong++;
     item.mastered = item.wrong > 0 && correct;
-    state.stats[id] = item;
+    stats[id] = item;
+    if (year !== cohort) save(year);
   }
 
   function wrongIds(mastered = false) {
-    return ordered.filter(q => state.stats[q.编号]?.wrong && state.stats[q.编号].mastered === mastered).map(q => q.编号);
+    return ordered.map(questionId).filter(id => state.stats[id]?.wrong && state.stats[id].mastered === mastered);
   }
 
   function totals() {
-    const rows = ordered.map(q => state.stats[q.编号]).filter(Boolean);
+    const rows = ordered.map(q => state.stats[questionId(q)]).filter(Boolean);
     return {
       unique: rows.length,
       correct: rows.reduce((sum, row) => sum + row.correct, 0),
@@ -218,7 +247,7 @@
     const destination = active && ["practice", "random", "mistakes", "exam"].includes(link) ? `resume/${link}` : link;
     const progress = Math.round(total.unique / ordered.length * 100);
     return `<section class="hero">
-      <div><p class="eyebrow">${n(ordered.length)} 道题 · 逐题解析</p>
+      <div><p class="eyebrow">${cohort} 级 · ${n(ordered.length)} 道题 · 逐题解析</p>
       <h1>计算思维刷题</h1>
       <p>${active ? `上次练到「${modeTitle(last.mode)}」第 ${last.index + 1} 题。`
         : last ? `上次已完成「${modeTitle(last.mode)}」。` : "选一种练习方式开始。单选、判断答对自动进入下一题。"}</p>
@@ -269,6 +298,9 @@
       <form class="card setup" id="setup">
         ${exam ? `<table><thead><tr><th>题型</th><th>题量</th><th>每题分值</th></tr></thead>
           <tbody>${kinds.map(kind => `<tr><td>${kind}</td><td>${examSpec[kind].count} 题</td><td>${examSpec[kind].points} 分</td></tr>`).join("")}</tbody></table>
+          <fieldset><legend>抽题范围（可多选）</legend><div class="drill-types">
+            ${[...banks.keys()].map(year => `<label class="drill-choice"><input type="checkbox" name="exam-cohort" value="${year}"${(previous?.cohorts || [cohort]).includes(year) ? " checked" : ""}>${year} 级</label>`).join("")}
+          </div></fieldset>
           <p class="subtle small">多选题全部选对才得分。交卷后显示答案和解析。</p>`
           : random ? `<div class="fields"><label>题量<select name="count">${(isTrial ? [10, 20, 30] : [10, 20, 50, 100]).map(value => `<option${value === 20 ? " selected" : ""}>${value}</option>`).join("")}</select></label></div>` : ""}
         ${shuffleToggle()}
@@ -279,8 +311,9 @@
       </form>`;
   }
 
-  function begin(mode, entries) {
+  function begin(mode, entries, examCohorts) {
     practice.sessions[mode] = { mode, entries, index: 0, selections: {}, graded: {}, started: Date.now(), finished: null };
+    if (examCohorts) practice.sessions[mode].cohorts = examCohorts;
     practice.last = mode;
     showSetup = false;
     reviewing = false;
@@ -304,7 +337,7 @@
   }
 
   function savedHome() {
-    const items = ordered.filter(q => state.savedQuestions[q.编号]);
+    const items = ordered.filter(q => state.savedQuestions[questionId(q)]);
     return `${title("收藏题", items.length ? "点题目查看答案和解析。" : "答题时点一下星标，就能把题目留到这里复习。")}
       <section class="card empty">
         <h2 class="section-title">已收藏 ${n(items.length)} 题</h2>
@@ -340,7 +373,7 @@
       <div class="card table-wrap"><table><thead><tr><th>题型</th><th>已练题目</th><th>累计正确率</th></tr></thead><tbody>
       ${kinds.map(kind => {
         const entries = ordered.filter(q => q.题型 === kind);
-        const rows = entries.map(q => state.stats[q.编号]).filter(Boolean);
+        const rows = entries.map(q => state.stats[questionId(q)]).filter(Boolean);
         const answers = rows.reduce((sum, item) => sum + item.count, 0);
         const correct = rows.reduce((sum, item) => sum + item.correct, 0);
         return `<tr><td>${kind}</td><td>${rows.length} / ${entries.length}</td><td>${pct(correct, answers)}</td></tr>`;
@@ -351,12 +384,13 @@
   }
 
   function answerExplanation(q) {
-    const known = q.核对状态 === "建议修正" ? "本题按建议答案判分。" : q.核对状态.startsWith("有争议") ? "本题按原卷答案判分，作答时请留意解析中的适用条件。" : "";
+    const notes = [q.解析, q.建议答案说明];
+    if (q.核对状态?.startsWith("有争议") && q.建议答案 && q.建议答案 !== answerFor(q)) {
+      notes.push(`本题有争议。按题意严格分析可得「${q.建议答案}」，练习判分沿用上方所列答案。`);
+    }
     const sources = (q.外部核查参考 || []).filter(source => /^https:\/\//i.test(source.链接));
-    return `<p>原卷答案 <strong>${escape(q.原始答案)}</strong>${q.核对状态 !== "核对一致" ? `　题库建议 <strong>${escape(q.建议答案)}</strong>` : ""}</p>
-      <p>${escape(q.解析)}</p>
-      ${q.建议答案说明 ? `<p class="subtle small">${escape(q.建议答案说明)}</p>` : ""}
-      ${known ? `<p class="subtle small">${known}</p>` : ""}
+    return `<p>答案 <strong>${escape(answerFor(q))}</strong></p>
+      <p><strong>解析</strong> ${escape(notes.filter(Boolean).join(" "))}</p>
       ${sources.map(source => `<a class="small" href="${escape(source.链接)}" target="_blank" rel="noopener noreferrer">${escape(source.标题)}</a>`).join("")}`;
   }
 
@@ -429,9 +463,9 @@
           ? `<button class="btn primary" data-action="${atEnd ? "finish" : "next"}">${atEnd ? "查看结果" : "下一题"}</button>`
           : q.题型 === "多选题" ? `<button class="btn primary" data-action="grade"${selected ? "" : " disabled"}>提交所选答案</button>` : "";
     const showSkip = !exam && !reveal && !atEnd;
-    const inSaved = !!state.savedQuestions[q.编号];
+    const inSaved = !!states.get(cohortOf(q)).savedQuestions[questionId(q)];
     const content = `
-        <div class="row"><div class="question-meta"><span class="tag">${q.题型}</span>${exam ? `<span class="subtle small">${examSpec[q.题型].points} 分</span>` : ""}<span class="subtle small">题库 #${q.编号}</span></div>
+        <div class="row"><div class="question-meta"><span class="tag">${q.题型}</span>${exam ? `<span class="subtle small">${examSpec[q.题型].points} 分</span>` : ""}<span class="subtle small">${cohortOf(q)} 级 #${q.编号}</span></div>
           <button class="btn bookmark" data-action="bookmark" aria-pressed="${inSaved}" aria-label="收藏本题"><span aria-hidden="true">${inSaved ? "★" : "☆"}</span> ${inSaved ? "已收藏" : "收藏"}</button></div>
         <h1 tabindex="-1">${escape(q.题干)}</h1>
         <div class="option-settings">${shuffleToggle()}</div>
@@ -554,7 +588,7 @@
     const drill = drillModes.get(route);
     const questions = drill?.questions || (route === "practice" ? ordered : null);
     if (!showSetup && questions && !practice.sessions[route]) {
-      begin(route, (drill?.order === "random" ? shuffle(questions) : questions).map(q => ({ id: q.编号 })));
+      begin(route, (drill?.order === "random" ? shuffle(questions) : questions).map(q => ({ id: questionId(q) })));
       return;
     }
     render();
@@ -574,7 +608,7 @@
           location.hash = mode;
         } else {
           const questions = drill.order === "random" ? shuffle(drill.questions) : drill.questions;
-          begin(mode, questions.map(q => ({ id: q.编号 })));
+          begin(mode, questions.map(q => ({ id: questionId(q) })));
         }
       } else if (mode === route) {
         showSetup = false;
@@ -596,19 +630,29 @@
     }
     if (event.target.id !== "setup") return;
     event.preventDefault();
+    const exam = route === "exam";
+    if (exam && isTrial) return;
     const values = new FormData(event.target);
+    const examCohorts = exam ? values.getAll("exam-cohort").filter(year => banks.has(year)) : [];
+    if (exam && !examCohorts.length) return;
     const previous = practice.sessions[route];
     if (previous && !previous.finished && !confirm("开始新的练习会替换此模式下未完成的答题进度。继续吗？")) return;
     let questions = ordered;
     if (route === "random") {
       questions = shuffle(ordered).slice(0, Number(values.get("count")));
-    } else if (route === "exam") {
-      questions = typeKeys.flatMap(type => shuffle(byType.get(type)).slice(0, examSpec[typeModes[type]].count));
+    } else if (exam) {
+      const pool = examCohorts.flatMap(year => banks.get(year));
+      questions = kinds.flatMap(kind => shuffle(pool.filter(q => q.题型 === kind)).slice(0, examSpec[kind].count));
     }
-    if (questions.length) begin(route, questions.map(q => ({ id: q.编号 })));
+    if (questions.length) begin(route, questions.map(q => ({ id: questionId(q) })), exam ? examCohorts : undefined);
   });
 
   app.addEventListener("change", event => {
+    if (event.target.name === "exam-cohort") {
+      const form = event.target.form;
+      form.querySelector('button[type="submit"]').disabled = !form.querySelector('[name="exam-cohort"]:checked');
+      return;
+    }
     if (event.target.id === "shuffle-options") {
       state.shuffleOptions = event.target.checked;
       save();
@@ -672,7 +716,7 @@
     const position = session.index;
     const correct = grade(q, session.selections[position]);
     session.graded[position] = true;
-    recordGrade(q.编号, correct);
+    recordGrade(questionId(q), correct);
     if (correct && state.autoAdvance && position + 1 < session.entries.length) {
       button.classList.add("advance-correct");
       if (button.dataset.option) button.querySelector(".letter").textContent = "✓";
@@ -728,7 +772,7 @@
       return;
     }
     if (action === "practice-saved") {
-      const entries = ordered.filter(q => state.savedQuestions[q.编号]).map(q => ({ id: q.编号 }));
+      const entries = ordered.map(questionId).filter(id => state.savedQuestions[id]).map(id => ({ id }));
       if (session && !session.finished && !confirm("开始新的练习会替换当前未完成的收藏题练习。继续吗？")) return;
       if (entries.length) begin("saved", entries);
       return;
@@ -737,8 +781,12 @@
     const position = session.index;
     const q = byId.get(session.entries[position].id);
     if (action === "bookmark") {
-      if (state.savedQuestions[q.编号]) delete state.savedQuestions[q.编号];
-      else state.savedQuestions[q.编号] = true;
+      const year = cohortOf(q);
+      const saved = states.get(year).savedQuestions;
+      const id = questionId(q);
+      if (saved[id]) delete saved[id];
+      else saved[id] = true;
+      if (year !== cohort) save(year);
       render();
       app.querySelector('[data-action="bookmark"]')?.focus({ preventScroll: true });
     } else if (option && !session.finished && !session.graded[position]) {
@@ -801,6 +849,23 @@
   });
 
   window.addEventListener("hashchange", changeRoute);
+  cohortPicker?.addEventListener("change", () => {
+    const next = cohortPicker.value;
+    if (!banks.has(next) || next === cohort) return;
+    const layout = state.layout;
+    cohort = next;
+    state = states.get(cohort);
+    state.layout = layout;
+    practice = isTrial ? state.trial : state;
+    try {
+      localStorage.setItem(cohortKey, cohort);
+    } catch {
+      storageAvailable = false;
+    }
+    save();
+    configureQuestionPool();
+    changeRoute();
+  });
   function setTrial(enabled) {
     isTrial = enabled;
     practice = isTrial ? state.trial : state;

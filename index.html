@@ -3,14 +3,15 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="description" content="1,430 道计算思维题，支持顺序练习、按题型练习、随机刷题和错题重做。">
+  <meta name="description" content="计算思维 2025 级与 2026 级题库，支持按题型练习、随机刷题和模拟考试。">
   <meta name="theme-color" content="#fff8de">
   <title>计算思维 · 刷题</title>
   <link rel="stylesheet" href="study.css?v=3">
   <script defer src="account-config.js"></script>
   <script defer src="account.js?v=7"></script>
   <script defer src="bank.js"></script>
-  <script defer src="study.js?v=7"></script>
+  <script defer src="bank-2026.js?v=1"></script>
+  <script defer src="study.js?v=8"></script>
 </head>
 <body>
   <div id="study-site">
@@ -28,6 +29,12 @@
         <a href="#progress">我的进度</a>
       </nav>
       <div class="actions" style="margin:0;gap:6px">
+        <label><span class="visually-hidden">选择练习题库</span>
+          <select class="btn layout-switch" id="study-cohort">
+            <option value="2025">2025 级</option>
+            <option value="2026">2026 级</option>
+          </select>
+        </label>
         <button class="btn layout-switch" id="account-open" type="button" aria-haspopup="dialog" aria-controls="account-dialog">登录</button>
         <button class="btn layout-switch" id="layout-switch" type="button" aria-haspopup="dialog" aria-controls="layout-picker">切换界面</button>
       </div>
