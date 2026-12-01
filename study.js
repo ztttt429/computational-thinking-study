@@ -2,13 +2,12 @@
   "use strict";
 
   const app = document.getElementById("app");
-  const bank = globalThis.studyBank;
-  if (!Array.isArray(bank) || !bank.length) {
+  const fullBank = globalThis.studyBank;
+  if (!Array.isArray(fullBank) || !fullBank.length) {
     app.textContent = "题库加载失败，请刷新页面。";
     return;
   }
 
-  const byId = new Map(bank.map(q => [q.编号, q]));
   const typeModes = { single: "单选题", multiple: "多选题", judge: "判断题" };
   const kinds = Object.values(typeModes);
   const examSpec = {
@@ -18,22 +17,31 @@
   };
   const examCount = kinds.reduce((sum, kind) => sum + examSpec[kind].count, 0);
   const examFull = kinds.reduce((sum, kind) => sum + examSpec[kind].count * examSpec[kind].points, 0);
-  const ordered = [...bank].sort((a, b) => a.编号 - b.编号);
-  const byType = new Map(Object.entries(typeModes).map(([mode, kind]) =>
-    [mode, ordered.filter(q => q.题型 === kind)]));
+  const fullOrdered = [...fullBank].sort((a, b) => a.编号 - b.编号);
+  const trialBank = new Set(kinds.flatMap(kind => fullOrdered.filter(q => q.题型 === kind).slice(0, 10)));
+  const accountButton = document.getElementById("account-open");
+  let isTrial = !!accountButton;
+  let ordered, byId, byType;
   const typeKeys = Object.keys(typeModes);
   const drillModes = new Map();
-  for (let mask = 1; mask < 2 ** typeKeys.length; mask++) {
-    const types = typeKeys.filter((_, index) => mask & (1 << index));
-    const questions = ordered.filter(q => types.some(type => typeModes[type] === q.题型));
-    for (const order of ["ordered", "random"]) {
-      const mode = order === "ordered" && types.length === 1 ? types[0] : `drill-${mask}-${order}`;
-      drillModes.set(mode, { types, order, questions });
+  function configureQuestionPool() {
+    ordered = isTrial ? fullOrdered.filter(q => trialBank.has(q)) : fullOrdered;
+    byId = new Map(ordered.map(q => [q.编号, q]));
+    byType = new Map(typeKeys.map(mode => [mode, ordered.filter(q => q.题型 === typeModes[mode])]));
+    for (let mask = 1; mask < 2 ** typeKeys.length; mask++) {
+      const types = typeKeys.filter((_, index) => mask & (1 << index));
+      const questions = ordered.filter(q => types.some(type => typeModes[type] === q.题型));
+      for (const order of ["ordered", "random"]) {
+        const mode = order === "ordered" && types.length === 1 ? types[0] : `drill-${mask}-${order}`;
+        drillModes.set(mode, { types, order, questions });
+      }
     }
   }
+  configureQuestionPool();
 
   const key = "ct-study-site-v1";
-  const fresh = () => ({ stats: {}, sessions: {}, exams: [], savedQuestions: {}, last: null, autoAdvance: true, shuffleOptions: false, layout: null });
+  const fresh = () => ({ stats: {}, sessions: {}, exams: [], savedQuestions: {}, last: null,
+    trial: { sessions: {}, last: null }, autoAdvance: true, shuffleOptions: false, layout: null });
   let storageAvailable = true;
   let state = fresh();
   try {
@@ -45,7 +53,7 @@
       }
       const old = state.sessions.type;
       if (old) {
-        const kind = byId.get(old.entries[0]?.id)?.题型;
+        const kind = fullOrdered.find(q => q.编号 === old.entries[0]?.id)?.题型;
         const mode = Object.keys(typeModes).find(key => typeModes[key] === kind);
         if (mode && !state.sessions[mode]) state.sessions[mode] = { ...old, mode };
         if (state.last === "type") state.last = mode || null;
@@ -55,6 +63,7 @@
   } catch {
     storageAvailable = false;
   }
+  let practice = isTrial ? state.trial : state;
   let route = "home";
   let hideMascot = false;
   let showSetup = false;
@@ -154,11 +163,11 @@
   }
 
   function wrongIds(mastered = false) {
-    return bank.filter(q => state.stats[q.编号]?.wrong && state.stats[q.编号].mastered === mastered).map(q => q.编号);
+    return ordered.filter(q => state.stats[q.编号]?.wrong && state.stats[q.编号].mastered === mastered).map(q => q.编号);
   }
 
   function totals() {
-    const rows = Object.values(state.stats);
+    const rows = ordered.map(q => state.stats[q.编号]).filter(Boolean);
     return {
       unique: rows.length,
       correct: rows.reduce((sum, row) => sum + row.correct, 0),
@@ -201,14 +210,14 @@
 
   function home() {
     const total = totals();
-    const last = state.sessions[state.last]
-      || Object.values(state.sessions).sort((a, b) => (b.finished || b.started) - (a.finished || a.started))[0];
+    const last = practice.sessions[practice.last]
+      || Object.values(practice.sessions).sort((a, b) => (b.finished || b.started) - (a.finished || a.started))[0];
     const active = last && !last.finished;
     const link = active ? last.mode : "practice";
     const destination = active && ["practice", "random", "mistakes", "exam"].includes(link) ? `resume/${link}` : link;
-    const progress = Math.round(total.unique / bank.length * 100);
+    const progress = Math.round(total.unique / ordered.length * 100);
     return `<section class="hero">
-      <div><p class="eyebrow">${n(bank.length)} 道题 · 逐题解析</p>
+      <div><p class="eyebrow">${n(ordered.length)} 道题 · 逐题解析</p>
       <h1>计算思维刷题</h1>
       <p>${active ? `上次练到「${modeTitle(last.mode)}」第 ${last.index + 1} 题。`
         : last ? `上次已完成「${modeTitle(last.mode)}」。` : "选一种练习方式开始。单选、判断答对自动进入下一题。"}</p>
@@ -245,14 +254,14 @@
         ${typeChoices(types)}
         <input type="hidden" name="order" value="${order}">
         ${shuffleToggle()}
-        <div class="actions row"><output id="drill-count">${n(count)} 题</output><div class="forward-actions">${state.sessions[route] && !state.sessions[route].finished ? '<button class="btn" type="button" data-action="continue">返回当前练习</button>' : ""}<button class="btn primary" type="submit">开始／继续刷题</button></div></div>
+        <div class="actions row"><output id="drill-count">${n(count)} 题</output><div class="forward-actions">${practice.sessions[route] && !practice.sessions[route].finished ? '<button class="btn" type="button" data-action="continue">返回当前练习</button>' : ""}<button class="btn primary" type="submit">开始／继续刷题</button></div></div>
       </form>`;
   }
 
   function settings(mode) {
     const exam = mode === "exam";
     const random = mode === "random";
-    const previous = state.sessions[mode];
+    const previous = practice.sessions[mode];
     const subtitle = exam ? `按期末考试规格从题库随机抽题，共 ${examCount} 题，满分 ${examFull} 分。`
       : random ? "选题量，抽题后逐题判分。" : "从总题库按编号开始。";
     return `${title(modeNames[mode], subtitle)}
@@ -260,7 +269,7 @@
         ${exam ? `<table><thead><tr><th>题型</th><th>题量</th><th>每题分值</th></tr></thead>
           <tbody>${kinds.map(kind => `<tr><td>${kind}</td><td>${examSpec[kind].count} 题</td><td>${examSpec[kind].points} 分</td></tr>`).join("")}</tbody></table>
           <p class="subtle small">多选题全部选对才得分。交卷后显示答案和解析。</p>`
-          : random ? `<div class="fields"><label>题量<select name="count">${[10, 20, 50, 100].map(value => `<option${value === 20 ? " selected" : ""}>${value}</option>`).join("")}</select></label></div>` : ""}
+          : random ? `<div class="fields"><label>题量<select name="count">${(isTrial ? [10, 20, 30] : [10, 20, 50, 100]).map(value => `<option${value === 20 ? " selected" : ""}>${value}</option>`).join("")}</select></label></div>` : ""}
         ${shuffleToggle()}
         <div class="actions">
           <button class="btn primary" type="submit">${exam ? "开始考试" : "开始练习"}</button>
@@ -270,8 +279,8 @@
   }
 
   function begin(mode, entries) {
-    state.sessions[mode] = { mode, entries, index: 0, selections: {}, graded: {}, started: Date.now(), finished: null };
-    state.last = mode;
+    practice.sessions[mode] = { mode, entries, index: 0, selections: {}, graded: {}, started: Date.now(), finished: null };
+    practice.last = mode;
     showSetup = false;
     reviewing = false;
     save();
@@ -307,7 +316,7 @@
   function mistakesHome() {
     const active = wrongIds();
     const mastered = wrongIds(true);
-    const previous = state.sessions.mistakes;
+    const previous = practice.sessions.mistakes;
     return `${title("错题本", "点题目查看答案和解析。重做答对后会标记为已掌握。")}
       <section class="metrics">${metric("待重做", n(active.length))}${metric("已掌握", n(mastered.length))}${metric("累计错题", n(active.length + mastered.length))}</section>
       <section class="card empty">
@@ -323,9 +332,9 @@
 
   function progressPage() {
     const total = totals();
-    const attempts = state.exams.slice().reverse();
+    const attempts = isTrial ? [] : state.exams.slice().reverse();
     return `${title("我的进度", "已练题目按题库编号去重，正确率按所有作答次数计算。")}
-      <div class="metrics">${metric("题库覆盖", `${n(total.unique)} / ${n(bank.length)}`)}${metric("已作答次数", n(total.attempts))}${metric("作答正确率", pct(total.correct, total.attempts))}</div>
+      <div class="metrics">${metric("题库覆盖", `${n(total.unique)} / ${n(ordered.length)}`)}${metric("已作答次数", n(total.attempts))}${metric("作答正确率", pct(total.correct, total.attempts))}</div>
       <h2 class="section-title">各题型</h2>
       <div class="card table-wrap"><table><thead><tr><th>题型</th><th>已练题目</th><th>累计正确率</th></tr></thead><tbody>
       ${kinds.map(kind => {
@@ -491,7 +500,7 @@
 
   function render(focusHeading = false) {
     clearTimeout(autoAdvanceTimer);
-    const session = state.sessions[route];
+    const session = practice.sessions[route];
     document.querySelectorAll("nav a").forEach(link => {
       const drill = drillModes.get(route);
       const section = drill ? "by-type" : route;
@@ -499,6 +508,7 @@
       else link.removeAttribute("aria-current");
     });
     if (route === "home") app.innerHTML = home();
+    else if (route === "exam" && isTrial) app.innerHTML = title("模拟考试", "登录后可按期末考试规格抽题。你可以先用试用题练习。");
     else if (route === "by-type" || (showSetup && drillModes.has(route))) app.innerHTML = drillSettings(drillModes.get(route));
     else if (route === "progress") app.innerHTML = progressPage();
     else if (route === "mistakes" && (showSetup || !session)) app.innerHTML = mistakesHome();
@@ -506,12 +516,13 @@
     else if (showSetup || !session) app.innerHTML = settings(route);
     else if (session.finished && !reviewing) app.innerHTML = resultPage(session);
     else {
-      if (!session.finished && state.last !== route) {
-        state.last = route;
+      if (!session.finished && practice.last !== route) {
+        practice.last = route;
         save();
       }
       app.innerHTML = sessionPage(session);
     }
+    if (isTrial) app.insertAdjacentHTML("afterbegin", '<div class="row card" style="padding:10px 14px;margin-bottom:12px"><span>访客试用：单选、多选、判断各开放前 10 道。</span><button class="btn" data-action="unlock">登录解锁全部</button></div>');
     if (!storageAvailable) app.insertAdjacentHTML("afterbegin", '<p class="subtle">此浏览器暂时无法保存进度，刷新后可能丢失本次记录。</p>');
     const details = document.getElementById("answer-card");
     details?.addEventListener("toggle", () => {
@@ -536,11 +547,11 @@
     const configurable = ["practice", "random", "mistakes", "exam"];
     route = configurable.includes(resume) ? resume
       : next === "type" || next.startsWith("type/") ? "by-type" : pages.has(next) ? next : "home";
-    showSetup = route !== "practice" && configurable.includes(route) && !(resume && state.sessions[route]);
+    showSetup = route !== "practice" && configurable.includes(route) && !(resume && practice.sessions[route]);
     reviewing = false;
     const drill = drillModes.get(route);
     const questions = drill?.questions || (route === "practice" ? ordered : null);
-    if (!showSetup && questions && !state.sessions[route]) {
+    if (!showSetup && questions && !practice.sessions[route]) {
       begin(route, (drill?.order === "random" ? shuffle(questions) : questions).map(q => ({ id: q.编号 })));
       return;
     }
@@ -555,9 +566,9 @@
       const selected = [...drillModes].find(([, drill]) => drill.order === values.get("order") && drill.types.join() === types.join());
       if (!selected) return;
       const [mode, drill] = selected;
-      if (!state.sessions[mode] || state.sessions[mode].finished) {
+      if (!practice.sessions[mode] || practice.sessions[mode].finished) {
         if (mode !== route) {
-          delete state.sessions[mode];
+          delete practice.sessions[mode];
           location.hash = mode;
         } else {
           const questions = drill.order === "random" ? shuffle(drill.questions) : drill.questions;
@@ -571,11 +582,11 @@
     }
     if (event.target.id === "jump") {
       event.preventDefault();
-      const session = state.sessions[route];
+      const session = practice.sessions[route];
       const next = Number(new FormData(event.target).get("number")) - 1;
       if (Number.isInteger(next) && next >= 0 && next < session.entries.length) {
         session.index = next;
-        state.last = route;
+        practice.last = route;
         save();
         render(true);
       }
@@ -584,7 +595,7 @@
     if (event.target.id !== "setup") return;
     event.preventDefault();
     const values = new FormData(event.target);
-    const previous = state.sessions[route];
+    const previous = practice.sessions[route];
     if (previous && !previous.finished && !confirm("开始新的练习会替换此模式下未完成的答题进度。继续吗？")) return;
     let questions = ordered;
     if (route === "random") {
@@ -665,7 +676,7 @@
       if (button.dataset.option) button.querySelector(".letter").textContent = "✓";
       else button.textContent = "✓ 回答正确";
       autoAdvanceTimer = setTimeout(() => {
-        if (state.sessions[route] === session && session.index === position) advanceToNextQuestion(session);
+        if (practice.sessions[route] === session && session.index === position) advanceToNextQuestion(session);
       }, 160);
       return;
     }
@@ -677,6 +688,10 @@
     const button = event.target.closest("button");
     if (!button || button.disabled) return;
     const { action, option, index } = button.dataset;
+    if (action === "unlock") {
+      accountButton.click();
+      return;
+    }
     if (action === "hide-banner" || action === "show-banner") {
       hideMascot = action === "hide-banner";
       const banner = document.getElementById("mascot-banner");
@@ -687,7 +702,7 @@
       (hideMascot ? restore : document.getElementById("hide-banner")).focus({ preventScroll: true });
       return;
     }
-    const session = state.sessions[route];
+    const session = practice.sessions[route];
     if (action === "open-card" || action === "close-card") {
       const sheet = document.getElementById("mobile-answer-card");
       if (action === "open-card" && sheet && !sheet.open) {
@@ -761,7 +776,7 @@
         !session.graded[i] || !grade(byId.get(entry.id), session.selections[i])));
       render(true);
     } else return;
-    state.last = route;
+    practice.last = route;
     save();
   });
 
@@ -784,6 +799,14 @@
   });
 
   window.addEventListener("hashchange", changeRoute);
+  function setTrial(enabled) {
+    isTrial = enabled;
+    practice = isTrial ? state.trial : state;
+    configureQuestionPool();
+    changeRoute();
+  }
+  window.addEventListener("study-account-login", () => setTrial(false));
+  window.addEventListener("study-account-logout", () => setTrial(true));
   viewport.addEventListener("change", () => {
     if (!hasLayout()) {
       applyLayout();

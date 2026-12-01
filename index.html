@@ -8,10 +8,12 @@
   <title>计算思维 · 刷题</title>
   <link rel="stylesheet" href="study.css?v=3">
   <script defer src="account-config.js"></script>
-  <script defer src="account.js?v=5"></script>
+  <script defer src="account.js?v=6"></script>
+  <script defer src="bank.js"></script>
+  <script defer src="study.js?v=6"></script>
 </head>
 <body>
-  <div id="study-site" hidden>
+  <div id="study-site">
   <div class="attribution-watermark" id="attribution-watermark" aria-hidden="true"></div>
   <header class="top">
     <div class="shell top-inner">
@@ -26,7 +28,7 @@
         <a href="#progress">我的进度</a>
       </nav>
       <div class="actions" style="margin:0;gap:6px">
-        <button class="btn layout-switch" id="account-open" type="button" aria-haspopup="dialog" aria-controls="account-dialog">我的账号</button>
+        <button class="btn layout-switch" id="account-open" type="button" aria-haspopup="dialog" aria-controls="account-dialog">登录</button>
         <button class="btn layout-switch" id="layout-switch" type="button" aria-haspopup="dialog" aria-controls="layout-picker">切换界面</button>
       </div>
     </div>
@@ -61,8 +63,8 @@
   <footer class="shell footer"><span>计算思维题库</span><button type="button" class="footer-notice" id="open-resale-notice" aria-haspopup="dialog" aria-controls="resale-notice">使用公告</button><span>练习记录保存在当前浏览器</span></footer>
   </div>
   <dialog class="layout-picker" id="account-dialog" aria-labelledby="account-title">
-    <div class="row"><h2 id="account-title">账号登录</h2><form method="dialog" id="account-close" hidden><button class="btn quiet" type="submit">关闭</button></form></div>
-    <p id="account-hint">登录后即可进入计算思维题库。</p>
+    <div class="row"><h2 id="account-title">账号登录</h2><form method="dialog"><button class="btn quiet" type="submit">关闭</button></form></div>
+    <p id="account-hint">每种题型的前 10 道可免费试做，登录解锁完整题库。</p>
     <form id="account-form">
       <p><label>账号 <input name="account" autocomplete="username" maxlength="100" required autofocus></label></p>
       <p><label>密码 <input name="password" type="password" autocomplete="current-password" maxlength="256" required></label></p>
