@@ -70,9 +70,11 @@
       status.textContent = "正在载入题库…";
       try {
         await loadScript("bank.js");
+        await loadScript("platform/data.js?v=1");
+        await loadScript("platform/papers.js?v=1");
         dialog.close();
         site.hidden = false;
-        await loadScript("study.js?v=3");
+        await loadScript("study.js?v=4");
       } catch {
         site.hidden = true;
         if (!dialog.open) dialog.showModal();
