@@ -170,7 +170,8 @@ select { width: 100%; padding: 10px 36px 10px 11px; border-radius: 9px; border: 
 .sidebar { position: sticky; top: 12px; padding: 16px; }
 .session-tools { margin-top: 10px; }
 .sidebar summary { font-weight: 700; min-height: 36px; cursor: pointer; }
-.numbers { position: relative; display: grid; grid-template-columns: repeat(auto-fit,minmax(33px,1fr)); gap: 5px; margin: 10px 0; max-height: 365px; overflow: auto; padding: 3px; }
+.numbers { position: relative; display: grid; grid-template-columns: repeat(auto-fit,minmax(38px,1fr)); gap: 5px; margin: 10px 0; max-height: 365px; overflow: auto; padding: 3px; }
+.answer-group { grid-column: 1 / -1; padding-block: 5px; font-size: .85rem; font-weight: 700; color: var(--muted); }
 .number { height: 36px; padding: 0 3px; border-radius: 7px; border: 1px solid var(--border); background: #fff; color: inherit; font-size: .82rem; font-variant-numeric: tabular-nums; }
 .number[data-state=right] { color: var(--green); background: #e6f6ed; }
 .number[data-state=wrong] { color: var(--red); background: #fff0f3; }
@@ -188,6 +189,11 @@ kbd { padding: 1px 4px; border: 1px solid var(--border); border-radius: 4px; bac
 .result, .empty { padding: 24px; }
 .result .metrics { margin: 16px 0 0; }
 .table-wrap { overflow: auto; }
+.progress-banks { display: flex; flex-wrap: wrap; gap: 8px; }
+.progress-metrics { grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); margin-bottom: 18px; }
+.progress-panel { padding: clamp(12px, 3vw, 20px); margin-bottom: 14px; }
+.progress-panel th, .progress-panel td { padding: 9px clamp(5px, 1.5vw, 14px); font-variant-numeric: tabular-nums; }
+.progress-panel small { display: block; }
 table { border-collapse: collapse; width: 100%; white-space: nowrap; }
 th, td { padding: 11px 14px; border-bottom: 1px solid var(--border); text-align: left; }
 th { color: var(--muted); font-size: .875rem; }
@@ -321,7 +327,7 @@ html[data-spacing="relaxed"] .question h1 { line-height: 1.7; }
   html[data-layout="desktop"] .session { grid-template-columns: minmax(0,1fr) clamp(105px,30vw,240px); gap: 8px; }
   html[data-layout="desktop"] .question, html[data-layout="desktop"] .sidebar { padding: 10px; }
   html[data-layout="desktop"] .jump { flex-wrap: wrap; }
-  html[data-layout="desktop"] .numbers { grid-template-columns: repeat(auto-fit,minmax(28px,1fr)); }
+  html[data-layout="desktop"] .numbers { grid-template-columns: repeat(auto-fit,minmax(35px,1fr)); }
   html[data-layout="desktop"] .hero { grid-template-columns: 1fr; min-height: 190px; padding: 22px; }
   html[data-layout="desktop"] .mode-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 7px; }
   html[data-layout="desktop"] .mode { padding: 8px; gap: 5px; }

@@ -441,22 +441,32 @@
   }
 
   function progressPage() {
-    const total = totals();
-    const attempts = isTrial ? [] : state.exams.slice().reverse();
-    return `${title("我的进度", "已练题目按题库编号去重，正确率按所有作答次数计算。")}
-      <div class="metrics">${metric("题库覆盖", `${n(total.unique)} / ${n(ordered.length)}`)}${metric("已作答次数", n(total.attempts))}${metric("作答正确率", pct(total.correct, total.attempts))}</div>
-      <h2 class="section-title">各题型</h2>
-      <div class="card table-wrap"><table><thead><tr><th>题型</th><th>已练题目</th><th>累计正确率</th></tr></thead><tbody>
+    const requested = location.hash.slice(1).split("/")[1];
+    const year = banks.has(requested) ? requested : cohort;
+    const questions = (isTrial ? trialBanks : banks).get(year);
+    const stats = states.get(year).stats;
+    const rows = questions.map(q => stats[questionId(q)]).filter(Boolean);
+    const count = rows.reduce((sum, item) => sum + item.count, 0);
+    const correct = rows.reduce((sum, item) => sum + item.correct, 0);
+    const attempts = isTrial ? [] : [...states].flatMap(([owner, history]) =>
+      history.exams.filter(exam => (exam.cohorts || [owner]).includes(year)))
+      .sort((a, b) => b.date - a.date);
+    return `${title("我的进度", "覆盖按题目去重，正确率按作答次数计算。")}
+      ${banks.size > 1 ? `<nav class="progress-banks" aria-label="进度题库">${[...banks.keys()].map(value =>
+        `<a class="btn${value === year ? " primary" : ""}" href="#progress/${value}"${value === year ? ' aria-current="page"' : ""}>${value} 级</a>`).join("")}</nav>` : ""}
+      <div class="metrics progress-metrics">${metric("题库覆盖", `${n(rows.length)} / ${n(questions.length)}`)}${metric("已作答次数", n(count))}${metric("作答正确率", pct(correct, count))}</div>
+      <section class="card progress-panel"><h2 class="section-title">各题型</h2>
+      <div class="table-wrap"><table><thead><tr><th scope="col">题型</th><th scope="col">已练题目</th><th scope="col">累计正确率</th></tr></thead><tbody>
       ${kinds.map(kind => {
-        const entries = ordered.filter(q => q.题型 === kind);
-        const rows = entries.map(q => state.stats[questionId(q)]).filter(Boolean);
+        const entries = questions.filter(q => q.题型 === kind);
+        const rows = entries.map(q => stats[questionId(q)]).filter(Boolean);
         const answers = rows.reduce((sum, item) => sum + item.count, 0);
         const correct = rows.reduce((sum, item) => sum + item.correct, 0);
-        return `<tr><td>${kind}</td><td>${rows.length} / ${entries.length}</td><td>${pct(correct, answers)}</td></tr>`;
-      }).join("")}</tbody></table></div>
-      ${attempts.length ? `<h2 class="section-title" style="margin-top:24px">模拟考试记录</h2>
-        <div class="card table-wrap"><table><thead><tr><th>日期</th><th>题量</th><th>得分</th><th>漏答</th></tr></thead><tbody>
-        ${attempts.map(exam => `<tr><td>${stamp(exam.date)}</td><td>${exam.count ?? 125} 题</td><td>${exam.score} / ${exam.full}</td><td>${exam.skipped}</td></tr>`).join("")}</tbody></table></div>` : ""}`;
+        return `<tr><th scope="row">${kind}</th><td>${n(rows.length)} / ${n(entries.length)}</td><td>${pct(correct, answers)}</td></tr>`;
+      }).join("")}</tbody></table></div></section>
+      ${!isTrial ? `<section class="card progress-panel"><h2 class="section-title">模拟考试记录</h2>
+        ${attempts.length ? `<div class="table-wrap"><table><thead><tr><th scope="col">日期</th><th scope="col">题量</th><th scope="col">得分</th><th scope="col">漏答</th></tr></thead><tbody>
+        ${attempts.map(exam => `<tr><td>${stamp(exam.date)}${exam.cohorts?.length > 1 ? '<small class="subtle">两届混合</small>' : ""}</td><td>${exam.count ?? 125} 题</td><td>${exam.score} / ${exam.full}</td><td>${exam.skipped}</td></tr>`).join("")}</tbody></table></div>` : '<p class="subtle">暂无这届的考试记录。</p>'}</section>` : ""}`;
   }
 
   function answerExplanation(q) {
@@ -576,8 +586,22 @@
   }
 
   function answerGrid(session) {
-    const start = Math.floor(session.index / 100) * 100;
-    return session.entries.slice(start, start + 100).map((_, offset) => answerButton(session, start + offset)).join("");
+    const exam = isExamSession(session);
+    let previousType;
+    return session.entries.map((entry, index) => {
+      const type = exam ? byId.get(entry.id).题型 : null;
+      const heading = type && type !== previousType ? `<span class="answer-group">${type}</span>` : "";
+      previousType = type;
+      return heading + answerButton(session, index);
+    }).join("");
+  }
+
+  function revealCurrentNumber(grid) {
+    const current = grid?.querySelector("[aria-current]");
+    if (!current || !grid.clientHeight) return;
+    const bottom = current.offsetTop + current.offsetHeight;
+    if (current.offsetTop < grid.scrollTop) grid.scrollTop = current.offsetTop;
+    else if (bottom > grid.scrollTop + grid.clientHeight) grid.scrollTop = bottom - grid.clientHeight;
   }
 
   function progressLabel(session, answered) {
@@ -622,7 +646,7 @@
   function render(focusHeading = false) {
     clearTimeout(autoAdvanceTimer);
     const session = practice.sessions[route];
-    document.querySelectorAll("nav a").forEach(link => {
+    document.querySelectorAll(".top nav a, .mobile-nav a").forEach(link => {
       const drill = drillModes.get(route);
       const section = drill ? "by-type" : route;
       if (link.hash === "#" + section) link.setAttribute("aria-current", "page");
@@ -648,13 +672,11 @@
     if (!storageAvailable) app.insertAdjacentHTML("afterbegin", '<p class="subtle">此浏览器暂时无法保存进度，刷新后可能丢失本次记录。</p>');
     const details = document.getElementById("answer-card");
     details?.addEventListener("toggle", () => {
-      if (details.isConnected) numbersOpen = details.open;
+      if (!details.isConnected) return;
+      numbersOpen = details.open;
+      if (details.open) revealCurrentNumber(details.querySelector(".numbers"));
     });
-    const numberList = details?.querySelector(".numbers");
-    const currentNumber = numberList?.querySelector("[aria-current]");
-    if (currentNumber && details.open && currentNumber.offsetTop > numberList.clientHeight) {
-      numberList.scrollTop = currentNumber.offsetTop - numberList.clientHeight / 2;
-    }
+    if (details?.open) revealCurrentNumber(details.querySelector(".numbers"));
     if (focusHeading) {
       const heading = app.querySelector("h1");
       heading?.setAttribute("tabindex", "-1");
@@ -667,7 +689,7 @@
     const hash = location.hash.slice(1) || "home";
     const scoped = hash.match(/^(.+)\/(2025|2026)$/);
     const next = scoped && banks.has(scoped[2]) ? scoped[1] : hash;
-    if (scoped && banks.has(scoped[2])) selectCohort(scoped[2]);
+    if (next !== "progress" && scoped && banks.has(scoped[2])) selectCohort(scoped[2]);
     const resume = next.startsWith("resume/") ? next.slice(7) : "";
     const configurable = ["practice", "random", "mistakes", "saved", "exam"];
     route = configurable.includes(resume) ? resume
@@ -806,17 +828,9 @@
       const answered = Object.keys(session.graded).length;
       counter.textContent = progressLabel(session, answered);
       progress.value = answered;
-      if (session.index % 100 === 0) grid.innerHTML = answerGrid(session);
-      else {
-        grid.querySelector(`[data-index="${previous}"]`).outerHTML = answerButton(session, previous);
-        grid.querySelector(`[data-index="${session.index}"]`).outerHTML = answerButton(session, session.index);
-      }
-      const current = grid.querySelector("[aria-current]");
-      if (current && grid.clientHeight) {
-        const bottom = current.offsetTop + current.offsetHeight;
-        if (bottom > grid.scrollTop + grid.clientHeight) grid.scrollTop = bottom - grid.clientHeight;
-        else if (current.offsetTop < grid.scrollTop) grid.scrollTop = current.offsetTop;
-      }
+      grid.querySelector(`[data-index="${previous}"]`).outerHTML = answerButton(session, previous);
+      grid.querySelector(`[data-index="${session.index}"]`).outerHTML = answerButton(session, session.index);
+      revealCurrentNumber(grid);
     } else render();
     save();
     const heading = app.querySelector(".question h1");
@@ -873,9 +887,7 @@
       const sheet = document.getElementById("mobile-answer-card");
       if (action === "open-card" && sheet && !sheet.open) {
         sheet.showModal();
-        const grid = sheet.querySelector(".numbers");
-        const current = grid?.querySelector("[aria-current]");
-        if (current && current.offsetTop > grid.clientHeight) grid.scrollTop = current.offsetTop - grid.clientHeight / 2;
+        revealCurrentNumber(sheet.querySelector(".numbers"));
       } else if (sheet?.open) sheet.close();
       return;
     }
@@ -934,7 +946,8 @@
           session.graded[i] = true;
           recordGrade(entry.id, grade(byId.get(entry.id), answer));
         });
-        state.exams.push({ count: session.entries.length, ...totalsForSession(session), date: Date.now() });
+        state.exams.push({ count: session.entries.length, ...totalsForSession(session), date: Date.now(),
+          cohorts: session.cohorts });
       }
       session.finished = Date.now();
       render(true);
