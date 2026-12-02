@@ -194,7 +194,8 @@
 
   function sessionTitle(session) {
     const base = modeTitle(session.mode);
-    return session.reviewMode ? `${base} · ${reviewModes[session.reviewMode]}` : base;
+    const label = session.reviewMode === "exam" ? "模拟考试" : reviewModes[session.reviewMode];
+    return label ? `${base} · ${label}` : base;
   }
 
   function modeTitle(mode) {
@@ -290,8 +291,9 @@
 
   function home() {
     const total = totals();
-    const last = practice.sessions[practice.last]
-      || Object.values(practice.sessions).sort((a, b) => (b.finished || b.started) - (a.finished || a.started))[0];
+    const recent = practice.sessions[practice.last];
+    const last = recent && recent.reviewMode !== "exam" ? recent : Object.values(practice.sessions)
+      .filter(session => session.reviewMode !== "exam").sort((a, b) => (b.finished || b.started) - (a.finished || a.started))[0];
     const active = last && !last.finished;
     const link = active ? last.mode : "practice";
     const destination = active && ["practice", "random", "mistakes", "saved", "exam"].includes(link) ? `resume/${link}` : link;
@@ -371,7 +373,7 @@
     render(true);
   }
 
-  const reviewModes = { practice: "顺序练习", "by-type": "按题型练习", random: "随机刷题", exam: "模拟考试" };
+  const reviewModes = { practice: "顺序练习", "by-type": "按题型练习", random: "随机刷题" };
 
   function reviewItems(mode, includeMastered = true) {
     return [...(isTrial ? trialBanks : banks)].flatMap(([year, bank]) => {
@@ -399,16 +401,15 @@
         </div></fieldset>
         <div class="fields">
           <label>练习方式<select name="review-mode">${Object.entries(reviewModes).map(([value, label]) =>
-            `<option value="${value}"${value === "exam" && isTrial ? " disabled" : ""}>${label}${value === "exam" && isTrial ? "（登录后可用）" : ""}</option>`).join("")}</select></label>
+            `<option value="${value}">${label}</option>`).join("")}</select></label>
           <label id="review-count" hidden>最多抽取<select name="review-count"><option>10</option><option selected>20</option><option>50</option><option>100</option></select></label>
           <label id="review-order" hidden>出题顺序<select name="review-order"><option value="ordered">按编号</option><option value="random">随机</option></select></label>
         </div>
         <div id="review-types" hidden>${typeChoices(typeKeys)}</div>
         ${saved ? "" : '<label class="auto-toggle"><input type="checkbox" name="include-mastered"> 包含已掌握的错题</label>'}
         ${shuffleToggle()}
-        <p class="small subtle" id="review-exam-note" hidden>按 70 道单选、25 道多选、30 道判断的上限抽题。某类不足时取该类现有题目，按实际抽题计算满分。</p>
         <div class="actions row"><output id="review-available">共 ${n(reviewItems(mode, false).length)} 道可练</output>
-          <div class="forward-actions">${previous && !previous.finished ? '<button class="btn" type="button" data-action="continue">继续上次练习</button>' : ""}
+          <div class="forward-actions">${previous && !previous.finished && previous.reviewMode !== "exam" ? '<button class="btn" type="button" data-action="continue">继续上次练习</button>' : ""}
             <button class="btn primary" type="submit"${reviewItems(mode, false).length ? "" : " disabled"}>开始练习</button></div></div>
       </form>
       ${[...banks.keys()].map(year => {
@@ -670,7 +671,8 @@
     route = configurable.includes(resume) ? resume
       : next === "type" || next.startsWith("type/") ? "by-type" : pages.has(next) ? next : "home";
     chooseBank = banks.size > 1 && practiceEntrances.has(route) && !scoped && !resume;
-    showSetup = route !== "practice" && configurable.includes(route) && !(resume && practice.sessions[route]);
+    const savedSession = practice.sessions[route];
+    showSetup = route !== "practice" && configurable.includes(route) && !(resume && savedSession && savedSession.reviewMode !== "exam");
     reviewing = false;
     const drill = drillModes.get(route);
     const questions = drill?.questions || (route === "practice" ? ordered : null);
@@ -686,16 +688,14 @@
       event.preventDefault();
       const values = new FormData(event.target);
       const mode = values.get("review-mode");
-      if (!Object.hasOwn(reviewModes, mode) || (mode === "exam" && isTrial)) return;
+      if (!Object.hasOwn(reviewModes, mode)) return;
       const pool = reviewPool(values);
       if (!pool.length) return;
       const previous = practice.sessions[route];
-      if (previous && !previous.finished && !confirm("开始新的练习会替换此处未完成的练习。继续吗？")) return;
+      if (previous && !previous.finished && previous.reviewMode !== "exam" && !confirm("开始新的练习会替换此处未完成的练习。继续吗？")) return;
       let questions = pool;
       if (mode === "random") questions = shuffle(pool).slice(0, Number(values.get("review-count")));
       if (mode === "by-type" && values.get("review-order") === "random") questions = shuffle(pool);
-      if (mode === "exam") questions = kinds.flatMap(kind =>
-        shuffle(pool.filter(q => q.题型 === kind)).slice(0, examSpec[kind].count));
       begin(route, questions.map(q => ({ id: questionId(q) })), undefined, mode);
       return;
     }
@@ -760,7 +760,6 @@
       reviewForm.querySelector("#review-count").hidden = mode !== "random";
       reviewForm.querySelector("#review-types").hidden = mode !== "by-type";
       reviewForm.querySelector("#review-order").hidden = mode !== "by-type";
-      reviewForm.querySelector("#review-exam-note").hidden = mode !== "exam";
       const count = reviewPool(values).length;
       reviewForm.querySelector("output").textContent = `共 ${n(count)} 道可练`;
       reviewForm.querySelector('button[type="submit"]').disabled = !count;
