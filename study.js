@@ -406,8 +406,10 @@
           <label id="review-order" hidden>出题顺序<select name="review-order"><option value="ordered">按编号</option><option value="random">随机</option></select></label>
         </div>
         <div id="review-types" hidden>${typeChoices(typeKeys)}</div>
-        ${saved ? "" : '<label class="auto-toggle"><input type="checkbox" name="include-mastered"> 包含已掌握的错题</label>'}
-        ${shuffleToggle()}
+        <div class="setup-options">
+          ${saved ? "" : '<label class="auto-toggle"><input type="checkbox" name="include-mastered"> 包含已掌握的错题</label>'}
+          ${shuffleToggle()}
+        </div>
         <div class="actions row"><output id="review-available">共 ${n(reviewItems(mode, false).length)} 道可练</output>
           <div class="forward-actions">${previous && !previous.finished && previous.reviewMode !== "exam" ? '<button class="btn" type="button" data-action="continue">继续上次练习</button>' : ""}
             <button class="btn primary" type="submit"${reviewItems(mode, false).length ? "" : " disabled"}>开始练习</button></div></div>
