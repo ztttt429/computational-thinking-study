@@ -11,13 +11,33 @@
   const passwordToggle = document.getElementById("account-password-toggle");
   const submit = form.querySelector('button[type="submit"]');
   const browserKey = "ct-study-device-v1";
+  const rememberKey = "ct-study-remember-v1";
   let endpoint;
   try {
     const configured = new URL(globalThis.studyAccountEndpoint);
     if (configured.protocol === "https:") endpoint = configured.href;
   } catch {}
 
-  let account = null;
+  function rememberedAccount() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(rememberKey));
+      const device = localStorage.getItem(browserKey);
+      if (endpoint && /^[a-f0-9]{64}$/.test(device ?? "") && saved?.device === device &&
+          saved.endpoint === endpoint && typeof saved.account === "string" && saved.account.length) {
+        return saved.account;
+      }
+    } catch {}
+    return null;
+  }
+
+  let account = rememberedAccount();
+  globalThis.studyAccountSignedIn = !!account;
+
+  function notifyAccountChange() {
+    globalThis.studyAccountSignedIn = !!account;
+    showAccount();
+    window.dispatchEvent(new Event(account ? "study-account-login" : "study-account-logout"));
+  }
   function showStatus(message, state = "") {
     status.textContent = message;
     status.dataset.state = state;
@@ -50,10 +70,17 @@
     dialog.showModal();
   });
   logout.addEventListener("click", () => {
+    try { localStorage.removeItem(rememberKey); } catch {}
     account = null;
     dialog.close();
-    showAccount();
-    window.dispatchEvent(new Event("study-account-logout"));
+    notifyAccountChange();
+  });
+  window.addEventListener("storage", event => {
+    if (event.key !== null && ![rememberKey, browserKey].includes(event.key)) return;
+    const next = rememberedAccount();
+    if (next === account) return;
+    account = next;
+    notifyAccountChange();
   });
   form.addEventListener("submit", async event => {
     event.preventDefault();
@@ -79,10 +106,12 @@
         return;
       }
       account = result.account;
+      try {
+        localStorage.setItem(rememberKey, JSON.stringify({ account, device: token, endpoint }));
+      } catch {}
       form.reset();
-      showAccount();
       dialog.close();
-      window.dispatchEvent(new Event("study-account-login"));
+      notifyAccountChange();
     } catch {
       showStatus("暂时无法登录。请确认网络正常，且浏览器允许保存站点数据。", "error");
     } finally {

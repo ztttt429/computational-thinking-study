@@ -31,7 +31,7 @@
   const byId = new Map([...banks.values()].flat().map(q => [questionId(q), q]));
   let cohort = "2025";
   const accountButton = document.getElementById("account-open");
-  let isTrial = !!accountButton;
+  let isTrial = !!accountButton && !globalThis.studyAccountSignedIn;
   let ordered, byType;
   const typeKeys = Object.keys(typeModes);
   const drillModes = new Map();
