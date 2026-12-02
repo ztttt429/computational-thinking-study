@@ -199,7 +199,12 @@ tr:last-child td { border-bottom: 0; }
 .review-options li { display: flex; gap: 8px; padding: 5px 8px; border-radius: 6px; overflow-wrap: anywhere; }
 .review-options .review-correct { background: #edf8f2; color: var(--green); }
 .review-options strong { font-size: .8rem; }
-.saved-group { margin-top: 22px; }
+.review-year { margin-top: 14px; }
+.review-year > summary { font-weight: 750; }
+.review-kind { margin-inline-start: 10px; border-top: 1px solid var(--border); }
+.review-kind > summary { font-weight: 650; }
+.review-empty { padding-bottom: 10px; }
+.review-training { margin-bottom: 18px; }
 .saved-question { padding-block: 12px; border-bottom: 1px solid var(--border); }
 .saved-stem { font-weight: 650; overflow-wrap: anywhere; }
 .saved-question summary { color: var(--accent-dark); }

@@ -190,6 +190,13 @@
   const stamp = value => new Date(value).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
   const modeNames = { practice: "顺序练习", random: "随机刷题", ...typeModes, exam: "模拟考试", mistakes: "重做错题", saved: "收藏题练习" };
   const pages = new Set(["home", "by-type", ...Object.keys(modeNames), ...drillModes.keys(), "progress"]);
+  const isExamSession = session => session.mode === "exam" || session.reviewMode === "exam";
+
+  function sessionTitle(session) {
+    const base = modeTitle(session.mode);
+    return session.reviewMode ? `${base} · ${reviewModes[session.reviewMode]}` : base;
+  }
+
   function modeTitle(mode) {
     const drill = drillModes.get(mode);
     if (!drill) return modeNames[mode];
@@ -353,9 +360,10 @@
       </form>`;
   }
 
-  function begin(mode, entries, examCohorts) {
+  function begin(mode, entries, examCohorts, reviewMode) {
     practice.sessions[mode] = { mode, entries, index: 0, selections: {}, graded: {}, started: Date.now(), finished: null };
     if (examCohorts) practice.sessions[mode].cohorts = examCohorts;
+    if (reviewMode) practice.sessions[mode].reviewMode = reviewMode;
     practice.last = mode;
     showSetup = false;
     reviewing = false;
@@ -363,66 +371,70 @@
     render(true);
   }
 
-  function reviewList(questions) {
-    return `<ul class="mistake-review-list">${questions.map(q => {
-      const correct = gradeKey(q);
-      return `<li><details class="mistake-review">
-        <summary><span>${escape(q.题干)}</span><span class="review-toggle" aria-hidden="true"></span></summary>
-        <ul class="review-options" aria-label="题目选项">
-          ${Object.entries(q.选项).map(([letter, option]) => `<li${correct.includes(letter) ? ' class="review-correct"' : ""}>
-            <span>${escape(letter)}.</span><span>${escape(option)}${correct.includes(letter) ? ' <strong>（判分答案）</strong>' : ""}</span>
-          </li>`).join("")}
-        </ul>
-        <div class="feedback">${answerExplanation(q)}</div>
-      </details></li>`;
-    }).join("")}</ul>`;
+  const reviewModes = { practice: "顺序练习", "by-type": "按题型练习", random: "随机刷题", exam: "模拟考试" };
+
+  function reviewItems(mode, includeMastered = true) {
+    return [...(isTrial ? trialBanks : banks)].flatMap(([year, bank]) => {
+      const history = states.get(year);
+      return bank.filter(q => {
+        const id = questionId(q);
+        if (mode === "saved") return !!history.savedQuestions[id];
+        const record = history.stats[id];
+        return record?.wrong && (includeMastered || !record.mastered);
+      });
+    });
   }
 
-  function savedItems() {
-    return [...(isTrial ? trialBanks : banks)].flatMap(([year, bank]) =>
-      bank.filter(q => states.get(year).savedQuestions[questionId(q)]));
-  }
-
-  function savedHome() {
-    const items = savedItems();
-    const previous = practice.sessions.saved;
-    return `${title("收藏题", items.length ? "点题目下方的箭头展开答案和解析。" : "答题时点一下星标，就能把题目留到这里复习。")}
-      <section class="card empty">
-        <h2 class="section-title">已收藏 ${n(items.length)} 题</h2>
-        ${items.length ? `<button class="btn primary" data-action="practice-saved">练习收藏题</button>
-          ${previous && !previous.finished ? '<button class="btn" data-action="continue">继续上次收藏练习</button>' : ""}
+  function reviewHome(mode) {
+    const saved = mode === "saved";
+    const items = reviewItems(mode);
+    const previous = practice.sessions[mode];
+    const name = saved ? "收藏题" : "错题本";
+    const disclosure = label => `<summary><span>${label}</span><span class="review-toggle" aria-hidden="true"></span></summary>`;
+    return `${title(name, "展开届别和题型查看题目。答案和解析可单独展开。")}
+      <form class="card setup review-training" id="review-training">
+        <h2 class="section-title">练习${name}</h2>
+        <fieldset><legend>题库范围</legend><div class="drill-types">
+          ${[...banks.keys()].map(year => `<label class="drill-choice"><input type="checkbox" name="review-year" value="${year}" checked> ${year} 级</label>`).join("")}
+        </div></fieldset>
+        <div class="fields">
+          <label>练习方式<select name="review-mode">${Object.entries(reviewModes).map(([value, label]) =>
+            `<option value="${value}"${value === "exam" && isTrial ? " disabled" : ""}>${label}${value === "exam" && isTrial ? "（登录后可用）" : ""}</option>`).join("")}</select></label>
+          <label id="review-count" hidden>最多抽取<select name="review-count"><option>10</option><option selected>20</option><option>50</option><option>100</option></select></label>
+          <label id="review-order" hidden>出题顺序<select name="review-order"><option value="ordered">按编号</option><option value="random">随机</option></select></label>
+        </div>
+        <div id="review-types" hidden>${typeChoices(typeKeys)}</div>
+        ${saved ? "" : '<label class="auto-toggle"><input type="checkbox" name="include-mastered"> 包含已掌握的错题</label>'}
+        ${shuffleToggle()}
+        <p class="small subtle" id="review-exam-note" hidden>按 70 道单选、25 道多选、30 道判断的上限抽题。某类不足时取该类现有题目，按实际抽题计算满分。</p>
+        <div class="actions row"><output id="review-available">共 ${n(reviewItems(mode, false).length)} 道可练</output>
+          <div class="forward-actions">${previous && !previous.finished ? '<button class="btn" type="button" data-action="continue">继续上次练习</button>' : ""}
+            <button class="btn primary" type="submit"${reviewItems(mode, false).length ? "" : " disabled"}>开始练习</button></div></div>
+      </form>
+      ${[...banks.keys()].map(year => {
+        const yearItems = items.filter(q => cohortOf(q) === year);
+        return `<details class="card empty mistake-review review-year">${disclosure(`${year} 级 · ${n(yearItems.length)} 题`)}
           ${kinds.map(kind => {
-            const questions = items.filter(q => q.题型 === kind);
-            if (!questions.length) return "";
-            return `<section class="saved-group"><h3>${kind} · ${n(questions.length)} 题</h3>
-              <ul class="mistake-review-list">${questions.map(q => `<li class="saved-question">
-                <p class="subtle small">${cohortOf(q)} 级 #${q.编号}</p>
+            const questions = yearItems.filter(q => q.题型 === kind);
+            return `<details class="mistake-review review-kind">${disclosure(`${kind} · ${n(questions.length)} 题`)}
+              ${questions.length ? `<ul class="mistake-review-list">${questions.map(q => `<li class="saved-question">
+                <p class="subtle small">#${q.编号}${!saved && states.get(year).stats[questionId(q)].mastered ? " · 已掌握" : ""}</p>
                 <p class="saved-stem">${escape(q.题干)}</p>
-                <ul class="review-options" aria-label="题目选项">${Object.entries(q.选项).map(([letter, option]) => `<li><span>${letter}.</span><span>${escape(option)}</span></li>`).join("")}</ul>
+                <ul class="review-options" aria-label="题目选项">${Object.entries(q.选项).map(([letter, option]) => `<li><span>${escape(letter)}.</span><span>${escape(option)}</span></li>`).join("")}</ul>
                 <details class="mistake-review"><summary><span>答案与解析</span><span class="review-toggle" aria-hidden="true"></span></summary>
                   <div class="feedback">${answerExplanation(q)}</div>
                 </details>
-              </li>`).join("")}</ul></section>`;
-          }).join("")}`
-          : '<a class="btn primary" href="#practice">去刷题</a>'}
-      </section>`;
+              </li>`).join("")}</ul>` : '<p class="subtle small review-empty">这个题型暂无题目。</p>'}
+            </details>`;
+          }).join("")}</details>`;
+      }).join("")}`;
   }
 
-  function mistakesHome() {
-    const active = wrongIds();
-    const mastered = wrongIds(true);
-    const previous = practice.sessions.mistakes;
-    return `${title("错题本", "点题目查看答案和解析。重做答对后会标记为已掌握。")}
-      <section class="metrics">${metric("待重做", n(active.length))}${metric("已掌握", n(mastered.length))}${metric("累计错题", n(active.length + mastered.length))}</section>
-      <section class="card empty">
-        <h2 class="section-title">待重做错题</h2>
-        ${active.length || (previous && !previous.finished) ? `<div class="review-actions">
-          ${active.length ? '<button class="btn primary" data-action="retry">重做错题</button>' : ""}
-          ${previous && !previous.finished ? '<button class="btn" data-action="continue">继续上一轮错题</button>' : ""}
-        </div>` : ""}
-        ${active.length ? reviewList(active.map(id => byId.get(id))) : '<p class="subtle">当前没有待重做的错题。</p>'}
-        ${mastered.length ? '<div class="actions"><button class="btn" data-action="mastered">复习已掌握</button></div>' : ""}
-      </section>`;
+  function reviewPool(values) {
+    const years = values.getAll("review-year");
+    const types = values.getAll("kind").map(key => typeModes[key]);
+    return reviewItems(route, values.has("include-mastered")).filter(q => years.includes(cohortOf(q)) &&
+      (values.get("review-mode") !== "by-type" || types.includes(q.题型)));
   }
 
   function progressPage() {
@@ -487,9 +499,9 @@
 
   function resultPage(session) {
     const result = totalsForSession(session);
-    const exam = session.mode === "exam";
+    const exam = isExamSession(session);
     const problematic = session.entries.findIndex((entry, index) => !grade(byId.get(entry.id), session.selections[index]) || !session.graded[index]);
-    return `${title(exam ? "考试结果" : "练习结果", `${modeTitle(session.mode)} · ${session.entries.length} 题`)}
+    return `${title(exam ? "考试结果" : "练习结果", `${sessionTitle(session)} · ${session.entries.length} 题`)}
       <div class="card result">
         <h2 class="section-title">${exam ? `得分 ${result.score} / ${result.full}` : `正确率 ${pct(result.correct, result.answered)}`}</h2>
         ${exam ? `<table><thead><tr><th>题型</th><th>得分</th></tr></thead><tbody>
@@ -501,11 +513,11 @@
   }
 
   function questionCard(session, contentsOnly = false) {
-    const { index, entries, mode } = session;
+    const { index, entries } = session;
     const q = byId.get(entries[index].id);
     const selected = session.selections[index] || "";
     const submitted = !!session.graded[index];
-    const exam = mode === "exam";
+    const exam = isExamSession(session);
     const reveal = reviewing || (!exam && submitted);
     const marks = gradeKey(q);
     const orderedChoices = orderedOptions(q, session);
@@ -553,7 +565,7 @@
 
   function answerButton(session, i) {
     const selected = session.selections[i];
-    const status = session.graded[i] && (session.mode !== "exam" || reviewing)
+    const status = session.graded[i] && (!isExamSession(session) || reviewing)
       ? grade(byId.get(session.entries[i].id), selected) ? "right" : "wrong"
       : selected ? "selected" : "empty";
     const label = { right: "答对", wrong: "答错", selected: "已选", empty: "未答" }[status];
@@ -571,7 +583,7 @@
 
   function sessionPage(session) {
     const { entries, mode } = session;
-    const exam = mode === "exam";
+    const exam = isExamSession(session);
     const answered = exam && !reviewing ? Object.values(session.selections).filter(Boolean).length : Object.keys(session.graded).length;
     const setupLabel = drillModes.has(mode) ? "更改覆盖题型"
       : { mistakes: "返回错题本", saved: "返回收藏题" }[mode] || "更改设置";
@@ -589,7 +601,7 @@
       </div>`;
     return `<div class="session">
       <header class="session-header">
-        <div class="row"><h2>${modeTitle(mode)}</h2><span class="session-counter">${progressLabel(session, answered)}</span></div>
+        <div class="row"><h2>${sessionTitle(session)}</h2><span class="session-counter">${progressLabel(session, answered)}</span></div>
         <progress class="session-progress" aria-label="本轮答题进度" max="${entries.length}" value="${answered}"></progress>
       </header>
       ${questionCard(session)}
@@ -619,8 +631,7 @@
       '<div class="actions"><a class="btn primary" href="#practice">直接试刷 30 道题</a></div>';
     else if (route === "by-type" || (showSetup && drillModes.has(route))) app.innerHTML = drillSettings(drillModes.get(route));
     else if (route === "progress") app.innerHTML = progressPage();
-    else if (route === "mistakes" && (showSetup || !session)) app.innerHTML = mistakesHome();
-    else if (route === "saved" && (showSetup || !session)) app.innerHTML = savedHome();
+    else if ((route === "mistakes" || route === "saved") && (showSetup || !session)) app.innerHTML = reviewHome(route);
     else if (showSetup || !session) app.innerHTML = settings(route);
     else if (session.finished && !reviewing) app.innerHTML = resultPage(session);
     else {
@@ -671,6 +682,23 @@
   }
 
   app.addEventListener("submit", event => {
+    if (event.target.id === "review-training") {
+      event.preventDefault();
+      const values = new FormData(event.target);
+      const mode = values.get("review-mode");
+      if (!Object.hasOwn(reviewModes, mode) || (mode === "exam" && isTrial)) return;
+      const pool = reviewPool(values);
+      if (!pool.length) return;
+      const previous = practice.sessions[route];
+      if (previous && !previous.finished && !confirm("开始新的练习会替换此处未完成的练习。继续吗？")) return;
+      let questions = pool;
+      if (mode === "random") questions = shuffle(pool).slice(0, Number(values.get("review-count")));
+      if (mode === "by-type" && values.get("review-order") === "random") questions = shuffle(pool);
+      if (mode === "exam") questions = kinds.flatMap(kind =>
+        shuffle(pool.filter(q => q.题型 === kind)).slice(0, examSpec[kind].count));
+      begin(route, questions.map(q => ({ id: questionId(q) })), undefined, mode);
+      return;
+    }
     if (event.target.id === "drill-setup") {
       event.preventDefault();
       const values = new FormData(event.target);
@@ -725,6 +753,19 @@
   });
 
   app.addEventListener("change", event => {
+    const reviewForm = event.target.form;
+    if (reviewForm?.id === "review-training" && event.target.id !== "shuffle-options") {
+      const values = new FormData(reviewForm);
+      const mode = values.get("review-mode");
+      reviewForm.querySelector("#review-count").hidden = mode !== "random";
+      reviewForm.querySelector("#review-types").hidden = mode !== "by-type";
+      reviewForm.querySelector("#review-order").hidden = mode !== "by-type";
+      reviewForm.querySelector("#review-exam-note").hidden = mode !== "exam";
+      const count = reviewPool(values).length;
+      reviewForm.querySelector("output").textContent = `共 ${n(count)} 道可练`;
+      reviewForm.querySelector('button[type="submit"]').disabled = !count;
+      return;
+    }
     if (event.target.name === "exam-cohort") {
       const form = event.target.form;
       form.querySelector('button[type="submit"]').disabled = !form.querySelector('[name="exam-cohort"]:checked');
@@ -843,18 +884,6 @@
       render(true);
       return;
     }
-    if (action === "retry" || action === "mastered") {
-      const ids = wrongIds(action === "mastered");
-      if (session && !session.finished && !confirm("开始新的练习会替换当前未完成的错题练习。继续吗？")) return;
-      if (ids.length) begin("mistakes", ids.map(id => ({ id })));
-      return;
-    }
-    if (action === "practice-saved") {
-      const entries = savedItems().map(q => ({ id: questionId(q) }));
-      if (session && !session.finished && !confirm("开始新的练习会替换当前未完成的收藏题练习。继续吗？")) return;
-      if (entries.length) begin("saved", entries);
-      return;
-    }
     if (!session) return;
     const position = session.index;
     const q = byId.get(session.entries[position].id);
@@ -876,13 +905,13 @@
         const selected = session.selections[position];
         button.setAttribute("aria-checked", String(selected.includes(option)));
         app.querySelector(".choice-count").textContent = `已选 ${selected.length} 项`;
-        if (route === "exam") {
+        if (isExamSession(session)) {
           const answered = Object.values(session.selections).filter(Boolean).length;
           app.querySelector(".session-counter").textContent = progressLabel(session, answered);
           app.querySelector(".session-progress").value = answered;
           app.querySelector(`.numbers [data-index="${position}"]`).outerHTML = answerButton(session, position);
         } else app.querySelector('[data-action="grade"]').disabled = !selected;
-      } else if (route !== "exam") gradeCurrent(session, q, button);
+      } else if (!isExamSession(session)) gradeCurrent(session, q, button);
       else {
         render();
         app.querySelector(`[data-option="${option}"]`)?.focus({ preventScroll: true });
@@ -893,7 +922,7 @@
     } else if (action === "grade" && !session.graded[position] && session.selections[position]) {
       gradeCurrent(session, q, button);
     } else if (action === "finish" && !session.finished) {
-      const exam = route === "exam";
+      const exam = isExamSession(session);
       const answered = exam ? Object.values(session.selections).filter(Boolean).length : Object.keys(session.graded).length;
       const skipped = session.entries.length - answered;
       if (skipped && !confirm(`还有 ${skipped} 题未作答。确定${exam ? "交卷" : "结束练习"}吗？`)) return;
