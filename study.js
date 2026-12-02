@@ -24,6 +24,10 @@
   for (const [year, bank] of banks) {
     banks.set(year, bank.map(q => ({ ...q, 届别: year })).sort((a, b) => a.编号 - b.编号));
   }
+  const trialBanks = new Map([...banks].map(([year, bank]) => {
+    const sample = new Set(kinds.flatMap(kind => bank.filter(q => q.题型 === kind).slice(0, 10)));
+    return [year, bank.filter(q => sample.has(q))];
+  }));
   const byId = new Map([...banks.values()].flat().map(q => [questionId(q), q]));
   let cohort = "2025";
   const accountButton = document.getElementById("account-open");
@@ -32,9 +36,7 @@
   const typeKeys = Object.keys(typeModes);
   const drillModes = new Map();
   function configureQuestionPool() {
-    const fullOrdered = banks.get(cohort);
-    const trialBank = new Set(kinds.flatMap(kind => fullOrdered.filter(q => q.题型 === kind).slice(0, 10)));
-    ordered = isTrial ? fullOrdered.filter(q => trialBank.has(q)) : fullOrdered;
+    ordered = (isTrial ? trialBanks : banks).get(cohort);
     byType = new Map(typeKeys.map(mode => [mode, ordered.filter(q => q.题型 === typeModes[mode])]));
     for (let mask = 1; mask < 2 ** typeKeys.length; mask++) {
       const types = typeKeys.filter((_, index) => mask & (1 << index));
@@ -285,7 +287,7 @@
       || Object.values(practice.sessions).sort((a, b) => (b.finished || b.started) - (a.finished || a.started))[0];
     const active = last && !last.finished;
     const link = active ? last.mode : "practice";
-    const destination = active && ["practice", "random", "mistakes", "exam"].includes(link) ? `resume/${link}` : link;
+    const destination = active && ["practice", "random", "mistakes", "saved", "exam"].includes(link) ? `resume/${link}` : link;
     const progress = Math.round(total.unique / ordered.length * 100);
     return `<section class="hero">
       <div><h1>计算思维刷题</h1>
@@ -376,13 +378,32 @@
     }).join("")}</ul>`;
   }
 
+  function savedItems() {
+    return [...(isTrial ? trialBanks : banks)].flatMap(([year, bank]) =>
+      bank.filter(q => states.get(year).savedQuestions[questionId(q)]));
+  }
+
   function savedHome() {
-    const items = ordered.filter(q => state.savedQuestions[questionId(q)]);
-    return `${title("收藏题", items.length ? "点题目查看答案和解析。" : "答题时点一下星标，就能把题目留到这里复习。")}
+    const items = savedItems();
+    const previous = practice.sessions.saved;
+    return `${title("收藏题", items.length ? "点题目下方的箭头展开答案和解析。" : "答题时点一下星标，就能把题目留到这里复习。")}
       <section class="card empty">
         <h2 class="section-title">已收藏 ${n(items.length)} 题</h2>
         ${items.length ? `<button class="btn primary" data-action="practice-saved">练习收藏题</button>
-          ${reviewList(items)}`
+          ${previous && !previous.finished ? '<button class="btn" data-action="continue">继续上次收藏练习</button>' : ""}
+          ${kinds.map(kind => {
+            const questions = items.filter(q => q.题型 === kind);
+            if (!questions.length) return "";
+            return `<section class="saved-group"><h3>${kind} · ${n(questions.length)} 题</h3>
+              <ul class="mistake-review-list">${questions.map(q => `<li class="saved-question">
+                <p class="subtle small">${cohortOf(q)} 级 #${q.编号}</p>
+                <p class="saved-stem">${escape(q.题干)}</p>
+                <ul class="review-options" aria-label="题目选项">${Object.entries(q.选项).map(([letter, option]) => `<li><span>${letter}.</span><span>${escape(option)}</span></li>`).join("")}</ul>
+                <details class="mistake-review"><summary><span>答案与解析</span><span class="review-toggle" aria-hidden="true"></span></summary>
+                  <div class="feedback">${answerExplanation(q)}</div>
+                </details>
+              </li>`).join("")}</ul></section>`;
+          }).join("")}`
           : '<a class="btn primary" href="#practice">去刷题</a>'}
       </section>`;
   }
@@ -634,7 +655,7 @@
     const next = scoped && banks.has(scoped[2]) ? scoped[1] : hash;
     if (scoped && banks.has(scoped[2])) selectCohort(scoped[2]);
     const resume = next.startsWith("resume/") ? next.slice(7) : "";
-    const configurable = ["practice", "random", "mistakes", "exam"];
+    const configurable = ["practice", "random", "mistakes", "saved", "exam"];
     route = configurable.includes(resume) ? resume
       : next === "type" || next.startsWith("type/") ? "by-type" : pages.has(next) ? next : "home";
     chooseBank = banks.size > 1 && practiceEntrances.has(route) && !scoped && !resume;
@@ -829,7 +850,7 @@
       return;
     }
     if (action === "practice-saved") {
-      const entries = ordered.map(questionId).filter(id => state.savedQuestions[id]).map(id => ({ id }));
+      const entries = savedItems().map(q => ({ id: questionId(q) }));
       if (session && !session.finished && !confirm("开始新的练习会替换当前未完成的收藏题练习。继续吗？")) return;
       if (entries.length) begin("saved", entries);
       return;
