@@ -17,12 +17,12 @@
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/study-180.png">
   <link rel="icon" type="image/png" sizes="32x32" href="./icons/study-32.png">
   <link rel="manifest" href="./study.webmanifest">
-  <link rel="stylesheet" href="study.css?v=12">
+  <link rel="stylesheet" href="study.css?v=13">
   <script defer src="account-config.js"></script>
   <script defer src="account.js?v=9"></script>
   <script defer src="bank.js"></script>
   <script defer src="bank-2026.js?v=1"></script>
-  <script defer src="study.js?v=19"></script>
+  <script defer src="study.js?v=20"></script>
 </head>
 <body>
   <div id="study-site">
@@ -77,10 +77,24 @@
   <p id="study-status" class="visually-hidden" role="status"></p>
   <footer class="shell footer">
     <span>计算思维题库</span>
+    <button class="btn quiet" id="announcement-open" type="button" aria-haspopup="dialog" aria-controls="announcement">公告</button>
     <span>有问题联系 QQ <strong>1349391078</strong></span>
     <span>练习记录保存在当前浏览器</span>
   </footer>
   </div>
+  <dialog class="layout-picker announcement" id="announcement" aria-labelledby="announcement-title">
+    <form method="dialog">
+      <h2 id="announcement-title">题库说明与推荐奖励</h2>
+      <p>本站整理学校题库，方便大家刷题和复习。</p>
+      <section class="announcement-reward" aria-labelledby="reward-title">
+        <h3 id="reward-title">推荐好友，每位奖励 2 元</h3>
+        <p>推荐好友使用本站，<strong>好友付款确认后，你就能获得 2 元奖励</strong>。</p>
+        <p><strong>推荐人数不限，奖励可累计。</strong>成功推荐 <strong>10 位得 20 元</strong>，成功推荐 <strong>100 位得 200 元</strong>。</p>
+      </section>
+      <p>有问题或需要核对奖励，请联系 QQ <strong>1349391078</strong>。</p>
+      <div class="actions"><button class="btn primary" type="submit" autofocus>我知道了</button></div>
+    </form>
+  </dialog>
   <dialog class="layout-picker account-dialog" id="account-dialog" aria-labelledby="account-title">
     <header class="account-header">
       <img src="mascot-study.png" class="account-mascot" width="56" height="56" alt="">

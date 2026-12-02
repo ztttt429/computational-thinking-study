@@ -89,6 +89,8 @@
   let hideMascot = false;
   let showSetup = false;
   const layoutPicker = document.getElementById("layout-picker");
+  const announcement = document.getElementById("announcement");
+  const announcementKey = "ct-study-announcement-referral-v1";
   const layoutSwitch = document.getElementById("layout-switch");
   const displayDialog = document.getElementById("display-settings");
   const displayForm = displayDialog?.querySelector("form");
@@ -963,7 +965,7 @@
 
   document.addEventListener("keydown", event => {
     if (event.defaultPrevented || event.repeat || event.isComposing || event.ctrlKey || event.metaKey || event.altKey ||
-        displayDialog?.open || layoutPicker.open || document.getElementById("account-dialog")?.open || document.getElementById("mobile-answer-card")?.open ||
+        announcement?.open || displayDialog?.open || layoutPicker.open || document.getElementById("account-dialog")?.open || document.getElementById("mobile-answer-card")?.open ||
         event.target.closest?.("input, select, textarea, [contenteditable], a, summary")) return;
     const question = app.querySelector(".question");
     if (!question) return;
@@ -1012,5 +1014,17 @@
   applyLayout();
   applyMascotVisibility();
   changeRoute();
-  if (!hasLayout() && !hadLegacyLayout) openLayoutPicker();
+  function chooseInitialLayout() {
+    if (!hasLayout() && !hadLegacyLayout) openLayoutPicker();
+  }
+  document.getElementById("announcement-open")?.addEventListener("click", () => announcement.showModal());
+  let needsAnnouncement = !!announcement;
+  try { needsAnnouncement &&= !localStorage.getItem(announcementKey); } catch {}
+  if (needsAnnouncement) {
+    announcement.addEventListener("close", () => {
+      try { localStorage.setItem(announcementKey, "1"); } catch {}
+      chooseInitialLayout();
+    }, { once: true });
+    announcement.showModal();
+  } else chooseInitialLayout();
 })();
