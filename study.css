@@ -264,10 +264,12 @@ html[data-layout="mobile"] .mode p { font-size: .825rem; }
 .layout-picker { width: min(440px, calc(100% - 28px)); max-width: none; padding: 21px; color: inherit; background: #fff; border: 1px solid var(--border); border-radius: 19px; box-shadow: 0 18px 70px #49311330; }
 .layout-picker::backdrop { background: #49311370; }
 .layout-picker h2 { font-size: 1.2rem; }
-.announcement { max-height: calc(100dvh - 28px); }
-.announcement form { display: grid; gap: 14px; }
-.announcement-reward { display: grid; gap: 8px; padding: 14px; border-radius: 12px; background: var(--tint); }
-.announcement-reward h3, .announcement-reward strong { color: var(--accent-dark); }
+.announcement { width: min(660px, calc(100% - 28px)); max-height: calc(100dvh - 28px); overflow: hidden; }
+.announcement form { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 12px; max-height: calc(100dvh - 72px); }
+.announcement-body { min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 3px 8px; display: grid; gap: 12px; line-height: 1.6; overflow-wrap: anywhere; }
+.announcement-section { display: grid; gap: 6px; }
+.announcement-section h3 { font-size: 1rem; }
+.announcement-section ul { margin: 0; padding-inline-start: 1.25em; }
 .announcement .actions { justify-content: flex-end; margin-top: 0; }
 .account-dialog { padding: 0; width: min(440px, calc(100% - 28px)); overflow: auto; }
 .account-header { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 18px; background: linear-gradient(135deg, #fff6d8, #ffe3a2); border-bottom: 1px solid var(--border); }

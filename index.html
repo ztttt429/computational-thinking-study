@@ -17,12 +17,12 @@
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/study-180.png">
   <link rel="icon" type="image/png" sizes="32x32" href="./icons/study-32.png">
   <link rel="manifest" href="./study.webmanifest">
-  <link rel="stylesheet" href="study.css?v=13">
+  <link rel="stylesheet" href="study.css?v=14">
   <script defer src="account-config.js"></script>
   <script defer src="account.js?v=9"></script>
   <script defer src="bank.js"></script>
   <script defer src="bank-2026.js?v=3"></script>
-  <script defer src="study.js?v=21"></script>
+  <script defer src="study.js?v=22"></script>
 </head>
 <body>
   <div id="study-site">
@@ -84,14 +84,30 @@
   </div>
   <dialog class="layout-picker announcement" id="announcement" aria-labelledby="announcement-title">
     <form method="dialog">
-      <h2 id="announcement-title">题库说明与推荐奖励</h2>
-      <p>本站整理学校题库，方便大家刷题和复习。</p>
-      <section class="announcement-reward" aria-labelledby="reward-title">
-        <h3 id="reward-title">推荐好友，每位奖励 2 元</h3>
-        <p>推荐好友使用本站，<strong>好友付款确认后，你就能获得 2 元奖励</strong>。</p>
-        <p><strong>推荐人数不限，奖励可累计。</strong>成功推荐 <strong>10 位得 20 元</strong>，成功推荐 <strong>100 位得 200 元</strong>。</p>
-      </section>
-      <p>有问题或需要核对奖励，请联系 QQ <strong>1349391078</strong>。</p>
+      <h2 id="announcement-title">计算思维刷题题库修订公告</h2>
+      <div class="announcement-body" tabindex="0" role="region" aria-labelledby="announcement-title">
+        <p>先跟大家说声抱歉。部分题目存在选项重复、符号缺失或选项与题干不一致的问题，影响了正常做题。<strong>感谢指出这些问题的同学。</strong></p>
+        <p>核对后发现，有些问题出现在题目录入和整理过程中，有些在原题库中也存在。能通过另一届同题核实的选项，已参照对应题目恢复。涉及判分的题目，也重新核对了答案。</p>
+        <section class="announcement-section" aria-labelledby="announcement-fixed">
+          <h3 id="announcement-fixed">已修复的题目（2026 级，共 14 道）</h3>
+          <ul>
+            <li>Excel 日期、公式与引用 <strong>83、268、646</strong></li>
+            <li>文件名与文件夹命名 <strong>95、353、582、774、830、927、1012</strong></li>
+            <li>电子邮件地址 <strong>342、916</strong></li>
+            <li>IPv6 地址 <strong>824、1063</strong></li>
+          </ul>
+          <p>其中，<strong>第 1012 题的答案由 DE 改为 D</strong>，因为 <code>123</code> 没有扩展名也可以作为 Windows 文件名。本次集中修订的 13 道题可在解析中查看改动原因，点击「查看原题与原答案」可展开修订前的题干、选项和答案。</p>
+        </section>
+        <section class="announcement-section" aria-labelledby="announcement-minor">
+          <h3 id="announcement-minor">有录入或排版瑕疵，仍可正常作答的题目</h3>
+          <ul>
+            <li><strong>2025 级</strong> 第 3、76、387、554、840、1359 题</li>
+            <li><strong>2026 级</strong> 第 23、36、55、137、165、213、285、298、312、356、447、491、501、516、539、650、706、714、762、768、799、858、913、931、932、1058 题</li>
+          </ul>
+          <p>例如，2025 级第 76 题是多选题，两个 <code>NET</code> 和其余正确选项一起勾选即可正常得分。Word 剪切快捷键题（2025 级第 1359 题、2026 级第 23 题）重复的是 <code>Ctrl+A</code>，正确选项 <code>Ctrl+X</code> 仍然可以明确选出。</p>
+        </section>
+        <p>刷题时如果发现题目有问题，欢迎把<strong>年级、题号和截图</strong>发到 QQ <strong>1349391078</strong>，方便核对。</p>
+      </div>
       <div class="actions"><button class="btn primary" type="submit" autofocus>我知道了</button></div>
     </form>
   </dialog>

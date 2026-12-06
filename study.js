@@ -90,7 +90,7 @@
   let showSetup = false;
   const layoutPicker = document.getElementById("layout-picker");
   const announcement = document.getElementById("announcement");
-  const announcementKey = "ct-study-announcement-referral-v1";
+  const announcementKey = "ct-study-announcement-bank-revision-v1";
   const layoutSwitch = document.getElementById("layout-switch");
   const displayDialog = document.getElementById("display-settings");
   const displayForm = displayDialog?.querySelector("form");
