@@ -477,8 +477,16 @@
       notes.push(`本题有争议。按题意严格分析可得「${q.建议答案}」，练习判分沿用上方所列答案。`);
     }
     const sources = (q.外部核查参考 || []).filter(source => /^https:\/\//i.test(source.链接));
+    const original = q.修订前题目;
+    const revision = original ? `<details>
+        <summary>查看原题与原答案</summary>
+        <p>${escape(original.题干)}</p>
+        ${Object.entries(original.选项).map(([letter, text]) => `<p>${escape(letter)}. ${escape(text)}</p>`).join("")}
+        <p>原答案 <strong>${escape(original.答案)}</strong></p>
+      </details>` : "";
     return `<p>答案 <strong>${escape(answerFor(q))}</strong></p>
       <p><strong>解析</strong> ${escape(notes.filter(Boolean).join(" "))}</p>
+      ${revision}
       ${sources.map(source => `<a class="small" href="${escape(source.链接)}" target="_blank" rel="noopener noreferrer">${escape(source.标题)}</a>`).join("")}`;
   }
 
