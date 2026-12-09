@@ -306,6 +306,7 @@
         : last ? `上次已完成「${modeTitle(last.mode)}」。` : "选一种练习方式开始。单选、判断答对自动进入下一题。"}</p>
       <p class="hero-coverage">题库覆盖 <strong>${progress}%</strong></p>
       <div class="actions"><a class="btn primary" href="#${destination}${active && banks.size > 1 ? `/${cohort}` : ""}">${active ? link === "exam" ? "继续考试" : "继续刷题" : "开始刷题"}</a>${link === "exam" ? '<a class="btn" href="#practice">顺序练习</a>' : '<a class="btn" href="#exam">模拟考试</a>'}</div>
+      <p><a href="#progress">学习记录备份（下载 / 导入）</a></p>
       <button type="button" class="banner-note banner-restore" id="show-banner" data-action="show-banner" aria-controls="mascot-banner"${hideMascot ? "" : " hidden"}>图片已隐藏，点此恢复</button></div>
       <div class="hero-visual" id="mascot-banner"${hideMascot ? " inert" : ""}><div class="hero-visual-inner">
         <button type="button" class="banner-image" id="hide-banner" data-action="hide-banner" aria-label="隐藏奶龙横幅"><img src="mascot-banner.webp" width="1440" height="480" alt=""></button>
@@ -591,7 +592,7 @@
         <h2 class="section-title">学习记录备份</h2>
         <p class="subtle">下载两届题库的记录，换设备时可手动导入同一份文件。</p>
         <div class="actions">
-          <button class="btn" type="button" data-action="download-records">下载学习记录</button>
+          <button class="btn primary" type="button" data-action="download-records">下载学习记录</button>
           <button class="btn" type="button" data-action="choose-backup">导入学习记录</button>
           <input hidden type="file" id="backup-file" accept=".json,application/json">
         </div>
