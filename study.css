@@ -352,3 +352,7 @@ html[data-layout="mobile"][data-hide-mascot] .hero { grid-template-columns: minm
 @media (max-width: 760px) {
   html[data-focus] .session { grid-template-columns: minmax(0, 1fr); }
 }
+
+.backup-panel { margin-block: 16px; }
+.backup-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
+.backup-actions .btn { min-height: 56px; padding-inline: 8px; font-size: 1.05rem; white-space: normal; }

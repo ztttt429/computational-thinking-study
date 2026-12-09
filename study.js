@@ -306,13 +306,13 @@
         : last ? `上次已完成「${modeTitle(last.mode)}」。` : "选一种练习方式开始。单选、判断答对自动进入下一题。"}</p>
       <p class="hero-coverage">题库覆盖 <strong>${progress}%</strong></p>
       <div class="actions"><a class="btn primary" href="#${destination}${active && banks.size > 1 ? `/${cohort}` : ""}">${active ? link === "exam" ? "继续考试" : "继续刷题" : "开始刷题"}</a>${link === "exam" ? '<a class="btn" href="#practice">顺序练习</a>' : '<a class="btn" href="#exam">模拟考试</a>'}</div>
-      <p><a href="#progress">学习记录备份（下载 / 导入）</a></p>
       <button type="button" class="banner-note banner-restore" id="show-banner" data-action="show-banner" aria-controls="mascot-banner"${hideMascot ? "" : " hidden"}>图片已隐藏，点此恢复</button></div>
       <div class="hero-visual" id="mascot-banner"${hideMascot ? " inert" : ""}><div class="hero-visual-inner">
         <button type="button" class="banner-image" id="hide-banner" data-action="hide-banner" aria-label="隐藏奶龙横幅"><img src="mascot-banner.webp" width="1440" height="480" alt=""></button>
         <p class="banner-note">点击图片可隐藏</p>
       </div></div>
     </section>
+    ${backupPanel()}
     <h2 class="section-title">练习方式</h2>
     <div class="mode-grid">
       <a class="card mode" href="#practice"><span class="mode-icon" aria-hidden="true">≡</span><h3>顺序练习</h3><p>按题库编号练习全部题目</p></a>
@@ -574,26 +574,13 @@
     app.querySelector('[data-action="choose-backup"]').focus();
   }
 
-  function progressPage() {
-    const requested = location.hash.slice(1).split("/")[1];
-    const year = banks.has(requested) ? requested : cohort;
-    const questions = (isTrial ? trialBanks : banks).get(year);
-    const stats = states.get(year).stats;
-    const rows = questions.map(q => stats[questionId(q)]).filter(Boolean);
-    const count = rows.reduce((sum, item) => sum + item.count, 0);
-    const correct = rows.reduce((sum, item) => sum + item.correct, 0);
-    const attempts = isTrial ? [] : [...states].flatMap(([owner, history]) =>
-      history.exams.filter(exam => (exam.cohorts || [owner]).includes(year)))
-      .sort((a, b) => b.date - a.date);
-    return `${title("我的进度", "覆盖按题目去重，正确率按作答次数计算。")}
-      ${banks.size > 1 ? `<nav class="progress-banks" aria-label="进度题库">${[...banks.keys()].map(value =>
-        `<a class="btn${value === year ? " primary" : ""}" href="#progress/${value}"${value === year ? ' aria-current="page"' : ""}>${value} 级</a>`).join("")}</nav>` : ""}
-      <section class="card progress-panel">
+  function backupPanel() {
+    return `<section class="card progress-panel backup-panel">
         <h2 class="section-title">学习记录备份</h2>
-        <p class="subtle">下载两届题库的记录，换设备时可手动导入同一份文件。</p>
-        <div class="actions">
-          <button class="btn primary" type="button" data-action="download-records">下载学习记录</button>
-          <button class="btn" type="button" data-action="choose-backup">导入学习记录</button>
+        <p class="subtle">2025、2026 两届的进度、错题、收藏和模考记录，一次备份为一个文件。</p>
+        <div class="backup-actions">
+          <button class="btn primary" type="button" data-action="download-records">下载全部记录</button>
+          <button class="btn" type="button" data-action="choose-backup">导入全部记录</button>
           <input hidden type="file" id="backup-file" accept=".json,application/json">
         </div>
         <p id="backup-status" role="status"></p>
@@ -608,7 +595,24 @@
           <button class="btn" type="button" data-action="download-records">下载当前记录</button>
           <button class="btn primary" type="button" data-action="restore-records">确认导入</button>
         </form>
-      </dialog>
+      </dialog>`;
+  }
+
+  function progressPage() {
+    const requested = location.hash.slice(1).split("/")[1];
+    const year = banks.has(requested) ? requested : cohort;
+    const questions = (isTrial ? trialBanks : banks).get(year);
+    const stats = states.get(year).stats;
+    const rows = questions.map(q => stats[questionId(q)]).filter(Boolean);
+    const count = rows.reduce((sum, item) => sum + item.count, 0);
+    const correct = rows.reduce((sum, item) => sum + item.correct, 0);
+    const attempts = isTrial ? [] : [...states].flatMap(([owner, history]) =>
+      history.exams.filter(exam => (exam.cohorts || [owner]).includes(year)))
+      .sort((a, b) => b.date - a.date);
+    return `${title("我的进度", "覆盖按题目去重，正确率按作答次数计算。")}
+      ${banks.size > 1 ? `<nav class="progress-banks" aria-label="进度题库">${[...banks.keys()].map(value =>
+        `<a class="btn${value === year ? " primary" : ""}" href="#progress/${value}"${value === year ? ' aria-current="page"' : ""}>${value} 级</a>`).join("")}</nav>` : ""}
+      ${backupPanel()}
       <div class="metrics progress-metrics">${metric("题库覆盖", `${n(rows.length)} / ${n(questions.length)}`)}${metric("已作答次数", n(count))}${metric("作答正确率", pct(correct, count))}</div>
       <section class="card progress-panel"><h2 class="section-title">各题型</h2>
       <div class="table-wrap"><table><thead><tr><th scope="col">题型</th><th scope="col">已练题目</th><th scope="col">累计正确率</th></tr></thead><tbody>
