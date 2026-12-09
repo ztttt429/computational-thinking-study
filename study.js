@@ -442,6 +442,137 @@
       (values.get("review-mode") !== "by-type" || types.includes(q.题型)));
   }
 
+  function learningRecords({ stats, savedQuestions, exams, sessions, last, trial }) {
+    return { stats, savedQuestions, exams, sessions, last, trial };
+  }
+
+  function downloadRecords() {
+    const records = Object.fromEntries([...states].map(([year, data]) => [year, learningRecords(data)]));
+    const backup = { format: "ct-study-records", version: 1, exportedAt: Date.now(), records };
+    const url = URL.createObjectURL(new Blob([JSON.stringify(backup)], { type: "application/json" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `计算思维学习记录-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+  }
+
+  function validateRecords(backup) {
+    const requireValid = valid => {
+      if (!valid) throw new Error("备份文件无效或版本不受支持。请选择本站下载的学习记录。");
+    };
+    const object = value => value && typeof value === "object" && !Array.isArray(value);
+    const integer = value => Number.isSafeInteger(value) && value >= 0;
+    const date = value => integer(value) && value <= 8640000000000000;
+    const keyFor = key => /^\d+$/.test(key) ? Number(key) : key;
+    const modeExists = mode => Object.hasOwn(modeNames, mode) || drillModes.has(mode);
+    const validCohorts = values => Array.isArray(values) && values.every(year => banks.has(year));
+    const checkSessions = group => {
+      requireValid(object(group) && object(group.sessions));
+      requireValid(group.last === null || modeExists(group.last));
+      for (const [mode, session] of Object.entries(group.sessions)) {
+        requireValid(modeExists(mode) && object(session) && session.mode === mode &&
+          Array.isArray(session.entries) && session.entries.length > 0 &&
+          session.entries.every(entry => object(entry) && byId.has(entry.id)) &&
+          integer(session.index) && session.index < session.entries.length &&
+          date(session.started) && (session.finished === null || date(session.finished)) &&
+          (session.cohorts === undefined || validCohorts(session.cohorts)) &&
+          (session.reviewMode === undefined || Object.hasOwn(reviewModes, session.reviewMode) || session.reviewMode === "exam") &&
+          object(session.selections) && object(session.graded));
+        const entryAt = key => /^(0|[1-9]\d*)$/.test(key) && session.entries[Number(key)];
+        for (const [key, answer] of Object.entries(session.selections)) {
+          const entry = entryAt(key);
+          requireValid(entry && typeof answer === "string" &&
+            [...answer].every(letter => Object.hasOwn(byId.get(entry.id).选项, letter)));
+        }
+        requireValid(Object.entries(session.graded).every(([key, value]) => entryAt(key) && typeof value === "boolean"));
+      }
+    };
+
+    requireValid(object(backup) && backup.format === "ct-study-records" && backup.version === 1 &&
+      date(backup.exportedAt) && object(backup.records) && Object.keys(backup.records).length === banks.size);
+    for (const year of banks.keys()) {
+      const data = backup.records[year];
+      requireValid(object(data) && object(data.stats) && object(data.savedQuestions) && Array.isArray(data.exams));
+      const ownsQuestion = key => {
+        const question = byId.get(keyFor(key));
+        return question && String(questionId(question)) === key && cohortOf(question) === year;
+      };
+      for (const [key, item] of Object.entries(data.stats)) {
+        requireValid(ownsQuestion(key) && object(item) && integer(item.count) &&
+          integer(item.correct) && integer(item.wrong) && item.correct + item.wrong === item.count &&
+          typeof item.mastered === "boolean");
+      }
+      requireValid(Object.entries(data.savedQuestions).every(([key, value]) => ownsQuestion(key) && value === true));
+      requireValid(data.exams.every(exam => object(exam) && date(exam.date) &&
+        [exam.score, exam.full, exam.skipped].every(integer) &&
+        (exam.count === undefined || integer(exam.count)) &&
+        (exam.cohorts === undefined || validCohorts(exam.cohorts))));
+      checkSessions(data);
+      checkSessions(data.trial);
+    }
+  }
+
+  let pendingBackup;
+
+  async function previewBackup(input) {
+    const file = input.files[0];
+    input.value = "";
+    if (!file) return;
+    const status = document.getElementById("backup-status");
+    try {
+      if (file.size > 16 * 1024 * 1024) throw new Error("文件太大，请选择本站下载的学习记录。");
+      const backup = JSON.parse(await file.text());
+      validateRecords(backup);
+      if (!status.isConnected) return;
+      pendingBackup = backup;
+      const records = Object.values(backup.records);
+      const total = field => records.reduce((sum, data) => sum + Object.keys(data[field]).length, 0);
+      document.getElementById("backup-summary").textContent =
+        `备份时间 ${new Date(backup.exportedAt).toLocaleString("zh-CN")}，已做 ${n(total("stats"))} 道题，收藏 ${n(total("savedQuestions"))} 道，模考 ${n(total("exams"))} 次。`;
+      document.getElementById("backup-dialog").showModal();
+      status.textContent = "";
+    } catch (error) {
+      status.textContent = error instanceof SyntaxError ? "无法读取备份，请选择本站下载的 JSON 文件。" : error.message;
+    }
+  }
+
+  function restoreRecords() {
+    const dialog = document.getElementById("backup-dialog");
+    if (!pendingBackup || !dialog?.open) return;
+    const previous = new Map();
+    const next = new Map([...states].map(([year, data]) =>
+      [year, { ...data, ...learningRecords(pendingBackup.records[year]) }]));
+    try {
+      for (const year of banks.keys()) previous.set(year, localStorage.getItem(stateKey(year)));
+      for (const [year, data] of next) localStorage.setItem(stateKey(year), JSON.stringify(data));
+    } catch {
+      let restored = true;
+      for (const [year, value] of previous) {
+        try {
+          const key = stateKey(year);
+          if (localStorage.getItem(key) === value) continue;
+          if (value === null) localStorage.removeItem(key);
+          else localStorage.setItem(key, value);
+        } catch { restored = false; }
+      }
+      document.getElementById("backup-dialog-status").textContent = restored
+        ? "浏览器无法保存这份备份。当前学习记录仍可下载。"
+        : "浏览器保存失败。请先下载当前记录，再重试。";
+      return;
+    }
+    for (const [year, data] of next) states.set(year, data);
+    state = states.get(cohort);
+    practice = isTrial ? state.trial : state;
+    dialog.close();
+    pendingBackup = null;
+    render();
+    document.getElementById("backup-status").textContent = "学习记录已导入。";
+    app.querySelector('[data-action="choose-backup"]').focus();
+  }
+
   function progressPage() {
     const requested = location.hash.slice(1).split("/")[1];
     const year = banks.has(requested) ? requested : cohort;
@@ -456,6 +587,27 @@
     return `${title("我的进度", "覆盖按题目去重，正确率按作答次数计算。")}
       ${banks.size > 1 ? `<nav class="progress-banks" aria-label="进度题库">${[...banks.keys()].map(value =>
         `<a class="btn${value === year ? " primary" : ""}" href="#progress/${value}"${value === year ? ' aria-current="page"' : ""}>${value} 级</a>`).join("")}</nav>` : ""}
+      <section class="card progress-panel">
+        <h2 class="section-title">学习记录备份</h2>
+        <p class="subtle">下载两届题库的记录，换设备时可手动导入同一份文件。</p>
+        <div class="actions">
+          <button class="btn" type="button" data-action="download-records">下载学习记录</button>
+          <button class="btn" type="button" data-action="choose-backup">导入学习记录</button>
+          <input hidden type="file" id="backup-file" accept=".json,application/json">
+        </div>
+        <p id="backup-status" role="status"></p>
+      </section>
+      <dialog class="layout-picker" id="backup-dialog" aria-labelledby="backup-title">
+        <h2 id="backup-title">导入学习记录</h2>
+        <p id="backup-summary"></p>
+        <p>确认后将替换本设备上两届题库的学习记录。可以先下载当前记录。</p>
+        <p id="backup-dialog-status" role="status"></p>
+        <form method="dialog" class="actions">
+          <button class="btn" type="submit" autofocus>取消</button>
+          <button class="btn" type="button" data-action="download-records">下载当前记录</button>
+          <button class="btn primary" type="button" data-action="restore-records">确认导入</button>
+        </form>
+      </dialog>
       <div class="metrics progress-metrics">${metric("题库覆盖", `${n(rows.length)} / ${n(questions.length)}`)}${metric("已作答次数", n(count))}${metric("作答正确率", pct(correct, count))}</div>
       <section class="card progress-panel"><h2 class="section-title">各题型</h2>
       <div class="table-wrap"><table><thead><tr><th scope="col">题型</th><th scope="col">已练题目</th><th scope="col">累计正确率</th></tr></thead><tbody>
@@ -787,6 +939,10 @@
   });
 
   app.addEventListener("change", event => {
+    if (event.target.id === "backup-file") {
+      void previewBackup(event.target);
+      return;
+    }
     const reviewForm = event.target.form;
     if (reviewForm?.id === "review-training" && event.target.id !== "shuffle-options") {
       const values = new FormData(reviewForm);
@@ -878,6 +1034,18 @@
     const button = event.target.closest("button");
     if (!button || button.disabled) return;
     const { action, option, index } = button.dataset;
+    if (action === "download-records") {
+      downloadRecords();
+      return;
+    }
+    if (action === "choose-backup") {
+      document.getElementById("backup-file").click();
+      return;
+    }
+    if (action === "restore-records") {
+      restoreRecords();
+      return;
+    }
     if (action === "unlock") {
       accountButton.click();
       return;
