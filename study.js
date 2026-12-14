@@ -90,6 +90,7 @@
   let showSetup = false;
   const layoutPicker = document.getElementById("layout-picker");
   const announcement = document.getElementById("announcement");
+  const androidDownload = document.getElementById("android-download");
   const announcementKey = "ct-study-announcement-learning-backup-v1";
   const layoutSwitch = document.getElementById("layout-switch");
   const displayDialog = document.getElementById("display-settings");
@@ -1146,7 +1147,7 @@
 
   document.addEventListener("keydown", event => {
     if (event.defaultPrevented || event.repeat || event.isComposing || event.ctrlKey || event.metaKey || event.altKey ||
-        announcement?.open || displayDialog?.open || layoutPicker.open || document.getElementById("account-dialog")?.open || document.getElementById("mobile-answer-card")?.open ||
+        announcement?.open || androidDownload?.open || displayDialog?.open || layoutPicker.open || document.getElementById("account-dialog")?.open || document.getElementById("mobile-answer-card")?.open ||
         event.target.closest?.("input, select, textarea, [contenteditable], a, summary")) return;
     const question = app.querySelector(".question");
     if (!question) return;
@@ -1199,13 +1200,48 @@
     if (!hasLayout() && !hadLegacyLayout) openLayoutPicker();
   }
   document.getElementById("announcement-open")?.addEventListener("click", () => announcement.showModal());
-  let needsAnnouncement = !!announcement;
-  try { needsAnnouncement &&= !localStorage.getItem(announcementKey); } catch {}
-  if (needsAnnouncement) {
+
+  function showInitialAnnouncement() {
+    let needsAnnouncement = !!announcement;
+    try { needsAnnouncement &&= !localStorage.getItem(announcementKey); } catch {}
+    if (!needsAnnouncement) {
+      chooseInitialLayout();
+      return;
+    }
     announcement.addEventListener("close", () => {
       try { localStorage.setItem(announcementKey, "1"); } catch {}
       chooseInitialLayout();
     }, { once: true });
     announcement.showModal();
-  } else chooseInitialLayout();
+  }
+
+  if (androidDownload) {
+    const downloadKey = "ct-study-android-download-v1.1";
+    const url = document.getElementById("android-download-url");
+    const status = document.getElementById("android-copy-status");
+    document.getElementById("android-download-open").addEventListener("click", () => {
+      status.textContent = "";
+      androidDownload.showModal();
+    });
+    document.getElementById("android-copy").addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(url.value);
+        status.textContent = "已复制，请到手机浏览器地址栏粘贴。";
+      } catch {
+        url.focus();
+        url.select();
+        url.setSelectionRange(0, url.value.length);
+        status.textContent = document.execCommand("copy")
+          ? "已复制，请到手机浏览器地址栏粘贴。"
+          : "请长按链接选择「复制」，再到手机浏览器地址栏粘贴。";
+      }
+    });
+    let showDownload = /Android/i.test(navigator.userAgent);
+    try { showDownload &&= !localStorage.getItem(downloadKey); } catch {}
+    if (showDownload) {
+      androidDownload.addEventListener("close", showInitialAnnouncement, { once: true });
+      androidDownload.showModal();
+      try { localStorage.setItem(downloadKey, "1"); } catch {}
+    } else showInitialAnnouncement();
+  } else showInitialAnnouncement();
 })();

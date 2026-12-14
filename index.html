@@ -22,7 +22,7 @@
   <script defer src="account.js?v=9"></script>
   <script defer src="bank.js?v=2"></script>
   <script defer src="bank-2026.js?v=5"></script>
-  <script defer src="study.js?v=26"></script>
+  <script defer src="study.js?v=27"></script>
 </head>
 <body>
   <div id="study-site">
@@ -77,11 +77,28 @@
   <p id="study-status" class="visually-hidden" role="status"></p>
   <footer class="shell footer">
     <span>计算思维题库</span>
+    <button class="btn quiet" id="android-download-open" type="button" aria-haspopup="dialog" aria-controls="android-download">安卓下载</button>
     <button class="btn quiet" id="announcement-open" type="button" aria-haspopup="dialog" aria-controls="announcement">公告</button>
     <span>有问题联系 QQ <strong>1349391078</strong></span>
     <span>练习记录保存在当前浏览器</span>
   </footer>
   </div>
+  <dialog class="layout-picker announcement" id="android-download" aria-labelledby="android-download-title">
+    <form method="dialog">
+      <h2 id="android-download-title">安卓版 v1.1 可以下载了</h2>
+      <div class="announcement-body">
+        <p>新版修复了 App 内下载和导入学习记录时点了没反应的问题。</p>
+        <p>点击「复制下载链接」，粘贴到手机浏览器地址栏打开。下载后直接覆盖安装，保留原来的刷题记录。</p>
+        <label for="android-download-url">安装包下载链接</label>
+        <input id="android-download-url" readonly value="https://ztttt429.github.io/computational-thinking-study/downloads/study-android-v1.1.apk">
+        <p id="android-copy-status" role="status"></p>
+      </div>
+      <div class="actions">
+        <button class="btn" type="submit" autofocus>稍后再说</button>
+        <button class="btn primary" type="button" id="android-copy">复制下载链接</button>
+      </div>
+    </form>
+  </dialog>
   <dialog class="layout-picker announcement" id="announcement" aria-labelledby="announcement-title">
     <form method="dialog">
       <h2 id="announcement-title">学习记录备份功能已上线</h2>
