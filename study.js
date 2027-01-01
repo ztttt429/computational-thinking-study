@@ -91,7 +91,7 @@
   const layoutPicker = document.getElementById("layout-picker");
   const announcement = document.getElementById("announcement");
   const androidDownload = document.getElementById("android-download");
-  const announcementKey = "ct-study-announcement-learning-backup-v1";
+  const announcementKey = "ct-study-announcement-notes-v1";
   const layoutSwitch = document.getElementById("layout-switch");
   const displayDialog = document.getElementById("display-settings");
   const displayForm = displayDialog?.querySelector("form");
@@ -1346,10 +1346,10 @@
       return;
     }
     announcement.addEventListener("close", () => {
-      try { localStorage.setItem(announcementKey, "1"); } catch {}
       chooseInitialLayout();
     }, { once: true });
     announcement.showModal();
+    try { localStorage.setItem(announcementKey, "1"); } catch {}
   }
 
   if (androidDownload) {

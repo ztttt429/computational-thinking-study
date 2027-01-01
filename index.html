@@ -22,7 +22,7 @@
   <script defer src="account.js?v=9"></script>
   <script defer src="bank.js?v=2"></script>
   <script defer src="bank-2026.js?v=5"></script>
-  <script defer src="study.js?v=28"></script>
+  <script defer src="study.js?v=29"></script>
 </head>
 <body>
   <div id="study-site">
@@ -109,20 +109,47 @@
   </dialog>
   <dialog class="layout-picker announcement" id="announcement" aria-labelledby="announcement-title">
     <form method="dialog">
-      <h2 id="announcement-title">学习记录备份功能已上线</h2>
+      <h2 id="announcement-title">计算思维刷题网站更新说明</h2>
       <div class="announcement-body" tabindex="0" role="region" aria-labelledby="announcement-title">
-        <p>为了减少清理浏览器数据时丢失学习记录的风险，也方便大家换手机、换电脑后接着刷题，网站新增了<strong>学习记录备份</strong>功能。手机和电脑打开首页，都能看到「下载全部记录」和「导入全部记录」。</p>
-        <section class="announcement-section" aria-labelledby="announcement-backup-guide">
-          <h3 id="announcement-backup-guide">怎么备份和恢复？</h3>
-          <ol>
-            <li><strong>下载备份</strong>　点击首页的「下载全部记录」，保存下载的 <code>.json</code> 文件。一个文件包含 2025、2026 两届的刷题进度、错题、收藏、笔记和模拟考试记录。</li>
-            <li><strong>把文件传到新设备</strong>　可以通过微信、QQ 或网盘传过去。在原设备恢复时，直接选之前保存的文件。</li>
-            <li><strong>导入记录</strong>　点击首页的「导入全部记录」，选择备份文件，核对备份时间和记录数量，再点「确认导入」。</li>
-          </ol>
+        <p>根据同学们近期的使用反馈，这次更新了以下功能。</p>
+        <section class="announcement-section">
+          <h3>1. 自定义答题方式</h3>
+          <p>想在答对后继续看解析，或者习惯倒着刷题？现在可以在题目下方关闭<strong>「答对自动跳题」</strong>。</p>
+          <p>在「设置」里的「答题偏好」中，可以选择立即跳题，或等待 0.5 秒、1 秒、2 秒再跳，也可以设置是否打乱选项。</p>
         </section>
-        <p><strong>导入会替换当前设备上的学习记录。</strong> 如果这台设备也刷过题，可以先点「下载当前记录」留一份备份。刷了新题后，可以重新下载一份，保存当前进度。</p>
+        <section class="announcement-section">
+          <h3>2. 新增个人笔记</h3>
+          <p>每道练习题下方都有<strong>「我的笔记」</strong>。遇到容易忘记的知识点，或是蒙对的题目，都可以随手记下来，输入后自动保存。</p>
+          <p>手机点底部的「笔记」，电脑点顶部的「笔记」，就可以：</p>
+          <ul>
+            <li>集中查看笔记，搜索笔记内容、题干或题号</li>
+            <li>按年级、题型筛选</li>
+            <li>点开笔记查看原题、答案和解析</li>
+            <li>重练单道题，或集中练习筛选出的题目</li>
+          </ul>
+        </section>
+        <section class="announcement-section">
+          <h3>3. 学习记录备份新增笔记</h3>
+          <p>笔记保存在当前设备。换设备或清理浏览器数据前，记得在首页点击<strong>「下载全部记录」</strong>。在新设备上选择「导入全部记录」，就能一起恢复笔记、进度、错题、收藏和模考记录。</p>
+        </section>
+        <p>感谢提出建议的同学！使用中遇到问题或有其他想法，欢迎联系 QQ <strong>1349391078</strong>。</p>
         <details class="mistake-review">
           <summary><span>历史公告</span><span class="review-toggle" aria-hidden="true"></span></summary>
+          <details class="mistake-review">
+            <summary><span>学习记录备份功能已上线</span><span class="review-toggle" aria-hidden="true"></span></summary>
+            <div class="announcement-section">
+              <p>为了减少清理浏览器数据时丢失学习记录的风险，也方便大家换手机、换电脑后接着刷题，网站新增了<strong>学习记录备份</strong>功能。手机和电脑打开首页，都能看到「下载全部记录」和「导入全部记录」。</p>
+              <section class="announcement-section" aria-labelledby="announcement-backup-guide">
+                <h3 id="announcement-backup-guide">怎么备份和恢复？</h3>
+                <ol>
+                  <li><strong>下载备份</strong>　点击首页的「下载全部记录」，保存下载的 <code>.json</code> 文件。一个文件包含 2025、2026 两届的刷题进度、错题、收藏、笔记和模拟考试记录。</li>
+                  <li><strong>把文件传到新设备</strong>　可以通过微信、QQ 或网盘传过去。在原设备恢复时，直接选之前保存的文件。</li>
+                  <li><strong>导入记录</strong>　点击首页的「导入全部记录」，选择备份文件，核对备份时间和记录数量，再点「确认导入」。</li>
+                </ol>
+              </section>
+              <p><strong>导入会替换当前设备上的学习记录。</strong> 如果这台设备也刷过题，可以先点「下载当前记录」留一份备份。刷了新题后，可以重新下载一份，保存当前进度。</p>
+            </div>
+          </details>
           <details class="mistake-review">
             <summary><span>计算思维刷题题库修订公告</span><span class="review-toggle" aria-hidden="true"></span></summary>
             <div class="announcement-section">
