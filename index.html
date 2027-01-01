@@ -17,12 +17,12 @@
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/study-180.png">
   <link rel="icon" type="image/png" sizes="32x32" href="./icons/study-32.png">
   <link rel="manifest" href="./study.webmanifest">
-  <link rel="stylesheet" href="study.css?v=15">
+  <link rel="stylesheet" href="study.css?v=16">
   <script defer src="account-config.js"></script>
   <script defer src="account.js?v=9"></script>
   <script defer src="bank.js?v=2"></script>
   <script defer src="bank-2026.js?v=5"></script>
-  <script defer src="study.js?v=27"></script>
+  <script defer src="study.js?v=28"></script>
 </head>
 <body>
   <div id="study-site">
@@ -37,6 +37,7 @@
         <a href="#random">随机刷</a>
         <a href="#exam">模拟考试</a>
         <a href="#mistakes">错题本</a>
+        <a href="#notes">笔记</a>
         <a href="#progress">我的进度</a>
       </nav>
       <div class="actions" style="margin:0;gap:6px">
@@ -49,6 +50,7 @@
   <main id="app" class="shell"><p>正在载入题库…</p></main>
   <nav class="mobile-nav" aria-label="手机端主导航">
     <a href="#home"><span aria-hidden="true">⌂</span>首页</a>
+    <a href="#notes"><span aria-hidden="true">✎</span>笔记</a>
     <a href="#progress"><span aria-hidden="true">▥</span>进度</a>
   </nav>
   <dialog class="layout-picker" id="layout-picker" aria-labelledby="layout-title">
@@ -63,13 +65,19 @@
   </dialog>
   <dialog class="layout-picker" id="display-settings" aria-labelledby="settings-title">
     <form method="dialog">
-      <div class="row"><h2 id="settings-title">显示设置</h2><button class="btn quiet" type="submit">完成</button></div>
+      <div class="row"><h2 id="settings-title">设置</h2><button class="btn quiet" type="submit">完成</button></div>
       <div class="display-fields">
         <label>背景主题<select name="theme"><option value="mascot">奶蛙版（默认）</option><option value="paper">浅白</option><option value="mint">浅绿</option></select></label>
         <label>题目字号<select name="size"><option value="normal">标准</option><option value="large">大</option><option value="larger">特大</option></select></label>
         <label>阅读间距<select name="spacing"><option value="normal">标准</option><option value="relaxed">宽松</option></select></label>
         <label class="auto-toggle"><input type="checkbox" name="focus"> 专注做题（收起常驻答题卡和底部导航）</label>
       </div>
+      <section class="prefs display-fields">
+        <h3>答题偏好</h3>
+        <label class="auto-toggle"><input type="checkbox" name="advance"> 答对自动跳题</label>
+        <label>自动跳题间隔<select name="delay"><option value="0">立即</option><option value="500">0.5 秒</option><option value="1000">1 秒</option><option value="2000">2 秒</option></select></label>
+        <label class="auto-toggle"><input type="checkbox" name="shuffle"> 打乱选项</label>
+      </section>
       <button class="btn quiet" type="button" id="settings-reset">恢复默认</button>
       <p class="subtle small">改动即时应用，并保存在当前浏览器。</p>
     </form>
@@ -107,7 +115,7 @@
         <section class="announcement-section" aria-labelledby="announcement-backup-guide">
           <h3 id="announcement-backup-guide">怎么备份和恢复？</h3>
           <ol>
-            <li><strong>下载备份</strong>　点击首页的「下载全部记录」，保存下载的 <code>.json</code> 文件。一个文件包含 2025、2026 两届的刷题进度、错题、收藏和模拟考试记录。</li>
+            <li><strong>下载备份</strong>　点击首页的「下载全部记录」，保存下载的 <code>.json</code> 文件。一个文件包含 2025、2026 两届的刷题进度、错题、收藏、笔记和模拟考试记录。</li>
             <li><strong>把文件传到新设备</strong>　可以通过微信、QQ 或网盘传过去。在原设备恢复时，直接选之前保存的文件。</li>
             <li><strong>导入记录</strong>　点击首页的「导入全部记录」，选择备份文件，核对备份时间和记录数量，再点「确认导入」。</li>
           </ol>

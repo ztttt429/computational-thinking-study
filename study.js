@@ -50,7 +50,7 @@
   const stateKey = year => year === "2025" ? "ct-study-site-v1" : "ct-study-site-v1-2026";
   const cohortKey = "ct-study-cohort-v1";
   const fresh = () => ({ stats: {}, sessions: {}, exams: [], savedQuestions: {}, last: null,
-    trial: { sessions: {}, last: null }, autoAdvance: true, shuffleOptions: false, layout: null });
+    trial: { sessions: {}, last: null }, notes: {}, autoAdvance: false, advanceDelay: 500, shuffleOptions: false, layout: null });
   let storageAvailable = true;
   const states = new Map();
   for (const [year, bank] of banks) {
@@ -117,6 +117,7 @@
   function save(year = cohort) {
     try {
       localStorage.setItem(stateKey(year), JSON.stringify(states.get(year)));
+      return true;
     } catch {
       storageAvailable = false;
     }
@@ -145,9 +146,21 @@
   }
 
   layoutSwitch.addEventListener("click", openLayoutPicker);
+  function setPreferences(changes) {
+    clearTimeout(autoAdvanceTimer);
+    for (const [year, data] of states) {
+      Object.assign(data, changes);
+      save(year);
+    }
+  }
   function syncDisplayForm() {
     for (const name of ["theme", "size", "spacing"]) displayForm.elements[name].value = display[name];
     displayForm.elements.focus.checked = display.focus;
+    const fields = displayForm.elements;
+    fields.advance.checked = state.autoAdvance;
+    fields.shuffle.checked = state.shuffleOptions;
+    fields.delay.value = state.advanceDelay;
+    fields.delay.disabled = !state.autoAdvance;
   }
   function updateDisplay(next) {
     const focusChanged = display.focus !== next.focus;
@@ -160,14 +173,24 @@
   }
   document.getElementById("settings-open")?.addEventListener("click", () => {
     syncDisplayForm();
+    clearTimeout(autoAdvanceTimer);
     displayDialog.showModal();
   });
-  displayForm?.addEventListener("change", () => {
+  displayForm?.addEventListener("change", event => {
+    if (event.target.closest(".prefs")) {
+      const fields = displayForm.elements;
+      setPreferences({ autoAdvance: fields.advance.checked, advanceDelay: Number(fields.delay.value), shuffleOptions: fields.shuffle.checked });
+      syncDisplayForm();
+      if (app.querySelector("#shuffle-options")) render();
+      return;
+    }
     const values = new FormData(displayForm);
     updateDisplay({ theme: values.get("theme"), size: values.get("size"), spacing: values.get("spacing"), focus: values.has("focus") });
   });
   document.getElementById("settings-reset")?.addEventListener("click", () => {
+    setPreferences({ autoAdvance: false, advanceDelay: 500, shuffleOptions: false });
     updateDisplay({ ...displayDefaults });
+    render();
     syncDisplayForm();
   });
   layoutPicker.addEventListener("submit", event => {
@@ -191,7 +214,7 @@
   const n = value => Number(value).toLocaleString("zh-CN");
   const pct = (part, total) => total ? Math.round(part / total * 100) + "%" : "—";
   const stamp = value => new Date(value).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
-  const modeNames = { practice: "顺序练习", random: "随机刷题", ...typeModes, exam: "模拟考试", mistakes: "重做错题", saved: "收藏题练习" };
+  const modeNames = { practice: "顺序练习", random: "随机刷题", ...typeModes, exam: "模拟考试", mistakes: "重做错题", saved: "收藏题练习", notes: "笔记练习" };
   const pages = new Set(["home", "by-type", ...Object.keys(modeNames), ...drillModes.keys(), "progress"]);
   const isExamSession = session => session.mode === "exam" || session.reviewMode === "exam";
 
@@ -299,12 +322,12 @@
       .filter(session => session.reviewMode !== "exam").sort((a, b) => (b.finished || b.started) - (a.finished || a.started))[0];
     const active = last && !last.finished;
     const link = active ? last.mode : "practice";
-    const destination = active && ["practice", "random", "mistakes", "saved", "exam"].includes(link) ? `resume/${link}` : link;
+    const destination = active && ["practice", "random", "mistakes", "saved", "notes", "exam"].includes(link) ? `resume/${link}` : link;
     const progress = Math.round(total.unique / ordered.length * 100);
     return `<section class="hero">
       <div><h1>计算思维刷题</h1>
       <p>${active ? `上次练到「${modeTitle(last.mode)}」第 ${last.index + 1} 题。`
-        : last ? `上次已完成「${modeTitle(last.mode)}」。` : "选一种练习方式开始。单选、判断答对自动进入下一题。"}</p>
+        : last ? `上次已完成「${modeTitle(last.mode)}」。` : "选一种练习方式开始，答题时可以随手记笔记。"}</p>
       <p class="hero-coverage">题库覆盖 <strong>${progress}%</strong></p>
       <div class="actions"><a class="btn primary" href="#${destination}${active && banks.size > 1 ? `/${cohort}` : ""}">${active ? link === "exam" ? "继续考试" : "继续刷题" : "开始刷题"}</a>${link === "exam" ? '<a class="btn" href="#practice">顺序练习</a>' : '<a class="btn" href="#exam">模拟考试</a>'}</div>
       <button type="button" class="banner-note banner-restore" id="show-banner" data-action="show-banner" aria-controls="mascot-banner"${hideMascot ? "" : " hidden"}>图片已隐藏，点此恢复</button></div>
@@ -384,12 +407,121 @@
       const history = states.get(year);
       return bank.filter(q => {
         const id = questionId(q);
+        if (mode === "notes") return !!history.notes[id];
         if (mode === "saved") return !!history.savedQuestions[id];
         const record = history.stats[id];
         return record?.wrong && (includeMastered || !record.mastered);
       });
     });
   }
+
+  const noteFor = q => states.get(cohortOf(q)).notes[questionId(q)];
+  const filters = { search: "", year: "", kind: "" };
+  function noteBox(q, inline = false) {
+    const note = noteFor(q);
+    return `<details class="note-box" data-note="${questionId(q)}">
+      <summary><span aria-hidden="true">✎</span> 我的笔记 <small>${inline ? "编辑" : note ? "查看 / 编辑" : "写笔记"}</small></summary>
+      <textarea aria-label="我的笔记" rows="4" maxlength="3000" placeholder="记下这道题的易错点或解题思路…">${escape(note?.text)}</textarea>
+      <div class="row"><small role="status">${note ? "已保存到本机" : "输入后自动保存到本机"}</small>
+        <button type="button" class="btn quiet" data-action="delete-note"${note ? "" : " hidden"}>删除笔记</button></div>
+    </details>`;
+  }
+  function filteredNotes() {
+    const query = filters.search.trim().toLowerCase();
+    return reviewItems("notes").filter(q => (!filters.year || cohortOf(q) === filters.year) &&
+      (!filters.kind || q.题型 === filters.kind) &&
+      [q.题干, noteFor(q).text, "#" + q.编号].some(v => v.toLowerCase().includes(query)))
+      .sort((a,b) => noteFor(b).updated - noteFor(a).updated);
+  }
+  function noteList(items) {
+    if (!items.length) return `<div class="card note-empty">${reviewItems("notes").length ?
+      "没有匹配的笔记，试试其他关键词或筛选条件。" :
+      "还没有笔记。在练习题下方点「我的笔记」，写下第一条吧。<p><a class='btn' href='#practice'>去练习</a></p>"}</div>`;
+    return items.map(q => `<details class="card note-item" data-id="${questionId(q)}">
+      <summary><span class="note-copy"><strong>${escape(noteFor(q).text)}</strong>
+        <small>${cohortOf(q)} 级 · ${q.题型} · ${stamp(noteFor(q).updated)}</small></span>
+        <span class="note-link">#${q.编号}<small>看原题</small></span></summary>
+      <div class="note-body"><p class="saved-stem">${escape(q.题干)}</p>
+        <ul class="review-options">${Object.entries(q.选项).map(([key,v]) => `<li><span>${escape(key)}.</span><span>${escape(v)}</span></li>`).join("")}</ul>
+        <details class="mistake-review"><summary>答案与解析<span class="review-toggle" aria-hidden="true"></span></summary>
+        <div class="feedback">${answerExplanation(q)}</div></details>
+        ${noteBox(q,true)}
+        <button class="btn" data-action="practice-note">重练此题</button>
+      </div></details>`).join("");
+  }
+  function notebook() {
+    const items = filteredNotes();
+    const options = (list, selected) => [...list].map(v => `<option${selected === v ? " selected" : ""}>${v}</option>`).join("");
+    return `${title("我的笔记", "最近修改的排在前面，点击笔记查看原题。")}
+      <section class="card notebook-tools">
+        <div class="note-filter">
+          <input type="search" name="search" aria-label="搜索笔记" placeholder="搜索笔记、题干或题号" value="${escape(filters.search)}">
+          <select name="year" aria-label="筛选年级"><option value="">全部年级</option>${options(banks.keys(),filters.year)}</select>
+          <select name="kind" aria-label="筛选题型"><option value="">全部题型</option>${options(kinds,filters.kind)}</select>
+        </div>
+        <div class="row"><span id="note-count" aria-live="polite">共 ${items.length} 条</span>
+          <div class="forward-actions">${practice.sessions.notes && !practice.sessions.notes.finished ? '<button class="btn" data-action="continue">继续练习</button>' : ""}
+          <button class="btn primary" data-action="practice-notes"${items.length ? "" : " disabled"}>练习所列题目</button></div>
+        </div>
+      </section><div id="note-list">${noteList(items)}</div>`;
+  }
+  function updateNotes() {
+    const items = filteredNotes();
+    document.getElementById("note-count").textContent = "共 " + items.length + " 条";
+    app.querySelector('[data-action="practice-notes"]').disabled = !items.length;
+    document.getElementById("note-list").innerHTML = noteList(items);
+  }
+  function storeNote(box, text) {
+    const year = box.dataset.note.startsWith("2026:") ? "2026" : "2025";
+    const notes = states.get(year).notes;
+    const id = box.dataset.note;
+    const previous = notes[id];
+    if (text.trim()) notes[id] = { text, updated: Date.now() };
+    else delete notes[id];
+    const status = box.querySelector('[role="status"]');
+    if (!save(year)) {
+      if (previous) notes[id] = previous;
+      else delete notes[id];
+      status.textContent = "保存失败，请先复制笔记并检查存储空间。";
+      return false;
+    }
+    status.textContent = notes[id] ? "已自动保存到本机" : "笔记已清空";
+    box.querySelector("button").hidden = !notes[id];
+    const row = box.closest(".note-item");
+    if (row) {
+      row.querySelector("strong").textContent = text.trim() ? text : "笔记已清空";
+      row.querySelector(".note-copy small").textContent = row.querySelector(".note-copy small").textContent.split(" · ").slice(0,2).join(" · ") + " · " + stamp(Date.now());
+    } else box.querySelector("summary small").textContent = notes[id] ? "查看 / 编辑" : "写笔记";
+    return true;
+  }
+  app.addEventListener("input", event => {
+    const field = event.target;
+    if (field.closest(".note-filter")) {
+      filters[field.name] = field.value;
+      updateNotes();
+    } else if (field.matches(".note-box textarea")) storeNote(field.closest(".note-box"), field.value);
+  });
+  app.addEventListener("toggle", event => {
+    if (event.target.matches(".note-item") && !event.target.open && event.target.isConnected &&
+        !event.target.querySelector("textarea").value.trim()) updateNotes();
+  }, true);
+  app.addEventListener("click", event => {
+    const box = event.target.closest(".note-box");
+    if (box) clearTimeout(autoAdvanceTimer);
+    const action = event.target.closest("button")?.dataset.action;
+    if (action === "delete-note" && confirm("确定删除这条笔记吗？")) {
+      if (!storeNote(box, "")) return;
+      box.querySelector("textarea").value = "";
+      if (box.closest(".note-item")) updateNotes();
+    }
+    if (action === "practice-notes" || action === "practice-note") {
+      const id = event.target.closest(".note-item")?.dataset.id;
+      const items = filteredNotes().filter(q => !id || String(questionId(q)) === id);
+      if (!items.length) return updateNotes();
+      if (practice.sessions.notes && !practice.sessions.notes.finished && !confirm("开始新练习将替换未完成的笔记练习，继续吗？")) return;
+      begin("notes", items.map(q => ({ id: questionId(q) })));
+    }
+  });
 
   function reviewHome(mode) {
     const saved = mode === "saved";
@@ -444,8 +576,8 @@
       (values.get("review-mode") !== "by-type" || types.includes(q.题型)));
   }
 
-  function learningRecords({ stats, savedQuestions, exams, sessions, last, trial }) {
-    return { stats, savedQuestions, exams, sessions, last, trial };
+  function learningRecords({ notes, stats, savedQuestions, exams, sessions, last, trial }) {
+    return { stats, savedQuestions, exams, sessions, last, trial, ...(notes === undefined ? {} : { notes }) };
   }
 
   function downloadRecords() {
@@ -508,6 +640,9 @@
           typeof item.mastered === "boolean");
       }
       requireValid(Object.entries(data.savedQuestions).every(([key, value]) => ownsQuestion(key) && value === true));
+      if (data.notes !== undefined) requireValid(object(data.notes) && Object.entries(data.notes).every(([key, value]) =>
+        ownsQuestion(key) && object(value) && typeof value.text === "string" && value.text.trim() &&
+        value.text.length <= 3000 && date(value.updated) && value.updated <= 8640000000000000));
       requireValid(data.exams.every(exam => object(exam) && date(exam.date) &&
         [exam.score, exam.full, exam.skipped].every(integer) &&
         (exam.count === undefined || integer(exam.count)) &&
@@ -533,7 +668,7 @@
       const records = Object.values(backup.records);
       const total = field => records.reduce((sum, data) => sum + Object.keys(data[field]).length, 0);
       document.getElementById("backup-summary").textContent =
-        `备份时间 ${new Date(backup.exportedAt).toLocaleString("zh-CN")}，已做 ${n(total("stats"))} 道题，收藏 ${n(total("savedQuestions"))} 道，模考 ${n(total("exams"))} 次。`;
+        `备份时间 ${new Date(backup.exportedAt).toLocaleString("zh-CN")}，已做 ${n(total("stats"))} 道题，收藏 ${n(total("savedQuestions"))} 道，模考 ${n(total("exams"))} 次。${records.every(data => data.notes) ? `含 ${n(total("notes"))} 条笔记，将替换本机笔记。` : "旧版备份未包含的笔记将保留。"}`;
       document.getElementById("backup-dialog").showModal();
       status.textContent = "";
     } catch (error) {
@@ -578,7 +713,7 @@
   function backupPanel() {
     return `<section class="card progress-panel backup-panel">
         <h2 class="section-title">学习记录备份</h2>
-        <p class="subtle">2025、2026 两届的进度、错题、收藏和模考记录，一次备份为一个文件。</p>
+        <p class="subtle">2025、2026 两届的进度、错题、收藏、笔记和模考记录，一次备份为一个文件。</p>
         <div class="backup-actions">
           <button class="btn primary" type="button" data-action="download-records">下载全部记录</button>
           <button class="btn" type="button" data-action="choose-backup">导入全部记录</button>
@@ -732,11 +867,12 @@
         <div class="row"><div class="question-meta"><span class="tag">${q.题型}</span>${exam ? `<span class="subtle small">${examSpec[q.题型].points} 分</span>` : ""}<span class="subtle small">${cohortOf(q)} 级 #${q.编号}</span></div>
           <button class="btn bookmark" data-action="bookmark" aria-pressed="${inSaved}" aria-label="收藏本题"><span aria-hidden="true">${inSaved ? "★" : "☆"}</span> ${inSaved ? "已收藏" : "收藏"}</button></div>
         <h1 tabindex="-1">${escape(q.题干)}</h1>
-        <div class="option-settings">${shuffleToggle()}</div>
+        <div class="option-settings">${shuffleToggle()}${!exam && !reviewing ? `<label class="auto-toggle"><input type="checkbox" id="auto-advance"${state.autoAdvance ? " checked" : ""}> 答对自动跳题</label>` : ""}</div>
         ${!reveal && multiple ? `<div class="row question-hint small"><span class="subtle">勾选所有符合题意的选项。</span><span class="choice-count" role="status">已选 ${selected.length} 项</span></div>` : ""}
         <div class="option-list" role="group" aria-label="${q.题型}选项">${options}</div>
         ${reveal && shuffled ? '<p class="small subtle">答案与解析中的字母对应原卷选项。</p>' : ""}
         ${reveal ? feedback(q, selected, missed.join("、"), extra.join("、")) : ""}
+        ${!exam || reviewing ? noteBox(q) : ""}
         <div class="actions question-actions"><button class="btn" data-action="previous"${index ? "" : " disabled"}>上一题</button>
           ${usesAnswerSheet() ? '<button class="btn card-trigger" data-action="open-card" aria-haspopup="dialog" aria-controls="mobile-answer-card">答题卡</button>' : ""}
           <div class="forward-actions">${showSkip ? '<button class="btn quiet" data-action="skip">先跳过</button>' : ""}${navigation}</div></div>
@@ -781,14 +917,14 @@
     const exam = isExamSession(session);
     const answered = exam && !reviewing ? Object.values(session.selections).filter(Boolean).length : Object.keys(session.graded).length;
     const setupLabel = drillModes.has(mode) ? "更改覆盖题型"
-      : { mistakes: "返回错题本", saved: "返回收藏题" }[mode] || "更改设置";
+      : { mistakes: "返回错题本", saved: "返回收藏题", notes: "返回笔记" }[mode] || "更改设置";
     const mobile = usesAnswerSheet();
     const answerTools = `
       ${entries.length > 100 ? `<form class="jump" id="jump"><input type="number" name="number" aria-label="跳转到题号" min="1" max="${entries.length}" inputmode="numeric" required placeholder="题号"><button class="btn" type="submit">跳题</button></form>` : ""}
       <div class="numbers">${answerGrid(session)}</div>
       <div class="answer-legend"><span data-state="empty">未答</span>${exam && !reviewing ? '<span data-state="selected">已选</span>' : '<span data-state="right">答对</span><span data-state="wrong">答错</span>'}</div>`;
     const sessionTools = `
-      ${!exam && !reviewing ? `<label class="auto-toggle"><input type="checkbox" id="auto-advance"${state.autoAdvance ? " checked" : ""}> 答对自动跳题</label>` : ""}
+      
       <div class="actions session-tools">
         ${reviewing ? '<button class="btn" data-action="result">返回结果</button>' :
         `<button class="btn" data-action="setup">${setupLabel}</button>
@@ -825,6 +961,7 @@
     else if (route === "exam" && isTrial) app.innerHTML = title("模拟考试", "完整模拟考试需要登录。") +
       '<div class="actions"><a class="btn primary" href="#practice">直接试刷 30 道题</a></div>';
     else if (route === "by-type" || (showSetup && drillModes.has(route))) app.innerHTML = drillSettings(drillModes.get(route));
+    else if (route === "notes" && (showSetup || !session)) app.innerHTML = notebook();
     else if (route === "progress") app.innerHTML = progressPage();
     else if ((route === "mistakes" || route === "saved") && (showSetup || !session)) app.innerHTML = reviewHome(route);
     else if (showSetup || !session) app.innerHTML = settings(route);
@@ -859,7 +996,7 @@
     const next = scoped && banks.has(scoped[2]) ? scoped[1] : hash;
     if (next !== "progress" && scoped && banks.has(scoped[2])) selectCohort(scoped[2]);
     const resume = next.startsWith("resume/") ? next.slice(7) : "";
-    const configurable = ["practice", "random", "mistakes", "saved", "exam"];
+    const configurable = ["practice", "random", "mistakes", "saved", "notes", "exam"];
     route = configurable.includes(resume) ? resume
       : next === "type" || next.startsWith("type/") ? "by-type" : pages.has(next) ? next : "home";
     chooseBank = banks.size > 1 && practiceEntrances.has(route) && !scoped && !resume;
@@ -967,8 +1104,7 @@
       return;
     }
     if (event.target.id === "shuffle-options") {
-      state.shuffleOptions = event.target.checked;
-      save();
+      setPreferences({ shuffleOptions: event.target.checked });
       if (event.target.closest(".question")) {
         render();
         document.getElementById("shuffle-options")?.focus({ preventScroll: true });
@@ -984,8 +1120,7 @@
       return;
     }
     if (event.target.id !== "auto-advance") return;
-    state.autoAdvance = event.target.checked;
-    save();
+    setPreferences({ autoAdvance: event.target.checked });
   });
 
   function advanceToNextQuestion(session) {
@@ -1022,16 +1157,18 @@
     const correct = grade(q, session.selections[position]);
     session.graded[position] = true;
     recordGrade(questionId(q), correct);
-    if (correct && state.autoAdvance && position + 1 < session.entries.length) {
-      button.classList.add("advance-correct");
-      if (button.dataset.option) button.querySelector(".letter").textContent = "✓";
-      else button.textContent = "✓ 回答正确";
-      autoAdvanceTimer = setTimeout(() => {
-        if (practice.sessions[route] === session && session.index === position) advanceToNextQuestion(session);
-      }, 160);
+    const editing = !!app.querySelector(".question .note-box[open]");
+    render();
+    if (editing) {
+      app.querySelector(".question .note-box").open = true;
       return;
     }
-    render();
+    if (correct && state.autoAdvance && position + 1 < session.entries.length) {
+      autoAdvanceTimer = setTimeout(() => {
+        if (practice.sessions[route] === session && session.index === position) advanceToNextQuestion(session);
+      }, state.advanceDelay);
+      return;
+    }
     if (q.题型 === "多选题") app.querySelector(".question .feedback")?.focus();
     else app.querySelector('.question [data-action="next"], .question [data-action="finish"]')?.focus({ preventScroll: true });
   }
